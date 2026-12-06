@@ -175,7 +175,7 @@ Or drop the file directly — claude.ai accepts markdown uploads.
 
 | Skill | Covers |
 |-------|--------|
-| `js-conventions` | Node.js 24+, pnpm, ESM, type safety, Vite+/Oxlint |
+| `js-conventions` | Node.js 24+, pnpm, ESM, type safety, Vite+, Biome/XO/ESLint |
 | `typescript-6` | Existing TS 6 projects, pinned API, TS 7 blockers |
 | `typescript-7` | Native compiler, new projects, TypeScript 6 migration |
 | `nodejs-26` | Temporal, V8 14.6, Undici 8, ffi, removals |

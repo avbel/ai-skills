@@ -7,7 +7,7 @@ description: Use when writing or reviewing Vitest tests in JavaScript/TypeScript
 
 Use these conventions for testing JavaScript/TypeScript projects with `vitest-dev/vitest`.
 
-For Vite+ projects, start with the `vite-plus` skill. Use `vp test` and `vite-plus/test`, and check the Vitest version bundled by the project before applying the standalone Vitest 4 setup below.
+For Vite+ projects, start with the `vite-plus` skill: use `vp test` and `vite-plus/test`, keep test config in the `test` block of `vite.config.ts` instead of `vitest.config.ts`, and check the bundled Vitest version (`vp toolchain vitest`; current Vite+ releases bundle Vitest 5) before applying the standalone Vitest 4 setup below.
 
 ## Source Baseline
 

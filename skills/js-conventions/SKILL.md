@@ -13,17 +13,17 @@ Apply these conventions in JavaScript and TypeScript projects. These rules are w
 
 ## Format and Lint Toolchain
 
-Detect the active formatter and linter for the affected files before editing. Project scripts, workspace configuration, and CI define what runs, including any scope split between tools.
+Detect the active formatter and linter for the affected files before editing. Project scripts, workspace configuration, and CI define what runs, including any scope split between tools. Each file has one authoritative formatter: never run a second formatter over the same files, and do not introduce Prettier.
 
 If scripts and CI do not establish the toolchain, check these signals in order.
 
-1. **Vite+ (Oxlint and Oxfmt)** — a `vite-plus` dependency and a `lint` or `fmt` block in `vite.config.*` for the corresponding tool. See [Vite+](#vite).
-2. **Standalone Oxlint** — `.oxlintrc.json`, `.oxlintrc.jsonc`, `oxlint.config.{ts,mts}`, or an `oxlint` dependency. Use the existing formatter alongside it.
+1. **Vite+ (Oxlint and Oxfmt)** — a `vite-plus` dependency or `vp check` in scripts or CI. Both tools are active unless `check.lint` or `check.fmt` is `false` in `vite.config.*`; the `lint` and `fmt` blocks only hold their settings. See [Vite+](#vite).
+2. **Standalone Oxlint or Oxfmt** — `.oxlintrc.json`, `.oxlintrc.jsonc`, `oxlint.config.{ts,mts}`, or an `oxlint` dependency for linting; `.oxfmtrc.json`, `.oxfmtrc.jsonc`, `oxfmt.config.ts`, or an `oxfmt` dependency for formatting. Pair either with the project's existing tool for the other job.
 3. [Biome](https://biomejs.dev/) — `biome.json`, `biome.jsonc`, or `@biomejs/biome` in `devDependencies`. See [Biome (when present)](#biome-when-present).
 4. [XO](https://github.com/xojs/xo) — `xo.config.ts`, `xo.config.js`, an `xo` field in `package.json`, or `xo` in `devDependencies`. See [XO (when present)](#xo-when-present).
 5. [ESLint](https://eslint.org/docs/latest/use/configure/configuration-files) — `eslint.config.*` (flat config) or a legacy `.eslintrc*`.
 
-When choosing a toolchain for a new project, recommend Vite+ (Oxlint and Oxfmt) first. For routine edits to an existing project, follow its current setup and adjust code to fit its configuration. Add or migrate tooling when the task calls for it.
+When choosing a toolchain for a new project, recommend Vite+ (Oxlint and Oxfmt) first: one `vp check` covers formatting, lint, and type checks. It needs Node.js 24.11+ on the 24 line. For a Node service with no Vite build, standalone Oxlint and Oxfmt are the lighter option. For routine edits to an existing project, follow its current setup and adjust code to fit its configuration. Ask before adding or migrating tooling in an existing project unless the user asked for it.
 
 ## Code Style
 
@@ -83,7 +83,7 @@ When choosing a toolchain for a new project, recommend Vite+ (Oxlint and Oxfmt) 
 
 - For a rule exception that applies to a group of files, prefer a scoped override in the active project config.
 - Explain the justification to the user and ask for confirmation before disabling a lint rule.
-- Do not disable `unicorn/no-process-exit` (ESLint/XO) or `correctness.noProcessGlobal` (Biome). Both stop reporting once you `import process from 'node:process'` — do that instead.
+- Do not disable `unicorn/no-process-exit` (ESLint/XO/Oxlint) or `correctness.noProcessGlobal` (Biome). Both stop reporting once you `import process from 'node:process'` — do that instead.
 - Only use narrow, justified, single-line suppressions, and always include a reason.
 
   ESLint and XO — reason after `--`:
@@ -102,14 +102,14 @@ When choosing a toolchain for a new project, recommend Vite+ (Oxlint and Oxfmt) 
   const payload = raw as any;
   ```
 
-- Keep suppressions scoped to the affected line or rule. For a rule that must be off for a path, add a scoped `overrides` entry in the config and document why (requires user approval).
+- Never suppress a whole file: no `/* eslint-disable */`, no file-scope `/* oxlint-disable */` or `/* oxlint-disable <rule> */`, no top-of-file `// biome-ignore-all`. For a rule that must be off for a path, add a scoped `overrides` entry in the config and document why (requires user approval).
 - Biome range suppressions (`// biome-ignore-start` / `// biome-ignore-end`) are a last resort for generated blocks; every start needs a matching end.
 
 ## Vite+
 
 - Use the `vite-plus` skill for project setup, `vite.config.ts`, Oxlint rules and type checking, Oxfmt, VS Code, and CI.
 - Run the project's validation script when it defines the expected checks. Otherwise, run `vp check` (or `pnpm exec vp check` with the project-local CLI). To fix edited files, use `vp check --fix <paths>`, then rerun the check.
-- Confirm `lint.options.typeAware` and `lint.options.typeCheck` before counting `vp check` as TypeScript validation. Keep project-specific type-check scripts for anything outside that check's coverage.
+- Confirm `lint.options.typeAware` and `lint.options.typeCheck` before counting `vp check` as TypeScript validation. Its type check uses the TypeScript 7 checker and reports only on linted files: in a TypeScript 6 project keep `tsc --noEmit` as the authoritative check (see `typescript-6`), and keep project type-check scripts for files outside lint's coverage.
 
 ## Biome (when present)
 

@@ -1,6 +1,6 @@
 ---
 name: vite-plus
-description: Vite+ setup, migration, Oxlint, Oxfmt, Vitest, builds, and CI for JavaScript and TypeScript projects that use the vp CLI or want to adopt it.
+description: Vite+ setup, migration, Oxlint, Oxfmt, Vitest, builds, and CI for JavaScript and TypeScript projects that use the vp CLI or want to adopt it. Use when a project has a `vite-plus` dependency, `vp` scripts, or `lint`/`fmt` in `vite.config.ts`, or when asked to set up or migrate to Vite+, `vp check`, Oxlint, or Oxfmt.
 ---
 
 # Vite+
@@ -11,7 +11,7 @@ Vite+ brings Vite, Vitest, Oxlint, Oxfmt, tsdown, and Vite Task into the `vp` CL
 
 1. Inspect the workspace root, `package.json`, lockfile, CI scripts, and `vite.config.*`. Look for a `vite-plus` dependency, `vp` in project scripts, and `defineConfig` imported from `vite-plus`. A plain Vite config or a globally installed `vp` alone does not establish project adoption.
 2. For an existing Vite+ project, use the pinned toolchain and keep the package manager and project scripts. With the project-local CLI, run commands through the package manager, for example `pnpm exec vp check`. The global CLI is optional.
-3. For a new project, check the chosen release's Node.js support and run `vp create` to select a template in a new directory. Without a global CLI, use `pnpm dlx --package=vite-plus@<version> vp create` with a specific release. Install dependencies with the project's package manager, or use `vp install` with the global CLI.
+3. For a new project, check the chosen release's Node.js support, then scaffold non-interactively into a new directory: `pnpm dlx --package=vite-plus@<version> vp create vite:application --directory <dir> --package-manager pnpm --no-interactive` (templates: `vite:application`, `vite:library`, `vite:monorepo`; with a global CLI, `vp create ...`). It installs dependencies. When no built-in template fits, use the framework's own initializer, then `vp migrate`.
 4. For an existing project that is adopting Vite+, follow the migration workflow below. For routine edits, use its current toolchain.
 
 ## Commands
@@ -26,11 +26,11 @@ Vite+ brings Vite, Vitest, Oxlint, Oxfmt, tsdown, and Vite Task into the `vp` CL
 | Serve or build a Vite application | `vp dev` or `vp build` |
 | Build a library with tsdown | `vp pack` |
 
-Use a project script when it wraps required setup or additional checks. For example, `vp test` invokes Vitest directly and `vp run test` invokes the project's task. Use `vite-plus/test` for test API imports, and check the migration rules before changing browser-mode subpaths or module augmentations. Use the `vitest-js` skill for test patterns and verify APIs against the Vitest version bundled with the project.
+Use a project script when it wraps required setup or additional checks. For example, `vp test` invokes Vitest directly and `vp run test` invokes the project's task. Use `vite-plus/test` for test API imports, and check the migration rules before changing browser-mode subpaths or module augmentations. Put test config in the `test` block of `vite.config.ts`; do not add a `vitest.config.ts`. Use the `vitest-js` skill for test patterns, and verify APIs against the bundled Vitest (`vp toolchain vitest`): current Vite+ releases bundle Vitest 5, while `vitest-js` targets Vitest 4.
 
 ## Oxlint and Oxfmt
 
-Configure `lint` and `fmt` in the workspace-root `vite.config.ts`. Merge changes into the project's existing config. Use `lint.overrides` or `fmt.overrides` for package-specific settings so editors and `vp check` share the same rules.
+Configure `lint` and `fmt` in the workspace-root `vite.config.ts`. Merge changes into the project's existing config. Use `lint.overrides` or `fmt.overrides` for package-specific settings so editors and `vp check` share the same rules. When the project keeps another formatter or linter (Biome, Prettier, ESLint) for its files, set `check: { fmt: false }` or `check: { lint: false }` so `vp check` never runs a second tool over them.
 
 ```ts
 import { defineConfig } from 'vite-plus';
@@ -48,7 +48,7 @@ export default defineConfig({
 });
 ```
 
-`typeAware` enables rules that need TypeScript type information. Enable both options to include TypeScript diagnostics in `vp check`, and confirm that lint runs and sees the intended tsconfig files. Keep separate checks for framework files, declaration output, or project references until you verify those checks are covered. Use the `js-conventions` skill for code style.
+`typeAware` enables rules that need TypeScript type information. Enable both options to include TypeScript diagnostics in `vp check`, and confirm that lint runs and sees the intended tsconfig files. The type check uses the TypeScript 7 checker and reports only on linted files; in a TypeScript 6 project keep `tsc --noEmit` as the authoritative check (see `typescript-6`). Keep separate checks for framework files, declaration output, or project references until you verify those checks are covered. Use the `js-conventions` skill for code style.
 
 ## VS Code
 
@@ -60,13 +60,13 @@ Open the workspace root after installing dependencies. The extension uses the lo
 
 1. Record the existing lint, type-check, test, and build commands and establish a baseline. Check prerequisites for the target release. Current migration requires Vite 7+ and Vitest 4+ if those tools are already present.
 2. Run the target CLI from the workspace root. Inspect `vp help migrate` first, then use `vp migrate` interactively or `vp migrate --no-interactive` for automation. Without a global CLI, use the pinned `pnpm dlx --package=vite-plus@<version> vp` invocation. Keep the original dependency metadata available until migration so the tool can detect the starting versions.
-3. Review the migration report, including manual follow-up. Compare lint rules, formatting, ignores, test settings, dependency aliases and overrides, and library outputs with the original project. Check custom ESLint or XO rules and Biome features individually when porting them. Keep generated compatibility settings for the first verification run.
+3. Review the migration report, including manual follow-up. Compare lint rules, formatting, ignores, test settings, dependency aliases and overrides, and library outputs with the original project. `vp migrate` converts ESLint and Prettier but not Biome or XO: port those rules by hand, then remove the old config and dependency. Check custom ESLint rules individually. Keep generated compatibility settings for the first verification run.
 4. Reinstall from the resulting lockfile and repeat the baseline checks. Verify any configured coverage or browser suites and both app and library build paths where applicable. Preserve the package manager's Vite alias and Vitest pin where the migrator manages them.
 5. For an existing Vite+ project, follow the upgrade guide so the `vite-plus` dependency, Vite alias, and Vitest pin advance together.
 
 ## CI
 
-Use the existing package-manager setup with the project-local CLI or the official `voidzero-dev/setup-vp` action. Use the committed lockfile and run the project's non-writing checks, tests, and relevant builds. The action installs dependencies by default, so check its install options before adding a separate install step. See `github-actions-ci` for workflow conventions and action pinning.
+Use the existing package-manager setup with the project-local CLI or the official `voidzero-dev/setup-vp` action. Use the committed lockfile and run the project's non-writing checks, tests, and relevant builds. The action installs dependencies by default, so check its install options before adding a separate install step. Pin the action by commit SHA: its floating `v1` tag lags the latest release. See `github-actions-ci` for workflow conventions and action pinning.
 
 ## Usage
 
