@@ -1,6 +1,6 @@
 ---
 name: dev-consult
-description: Get a second opinion when stuck — a fresh context one tier above the session, briefed with evidence rather than conclusions, capped before the work is marked blocked. Use after two failed evidence-backed attempts at the same problem, when evidence contradicts itself, when a costly technical ruling must be made while the user is away, or when the user says "use advisor", "consult", or "get a second opinion".
+description: Get a second opinion when stuck — a fresh context one tier above the session, briefed with evidence, not conclusions, capped before the work is blocked. Use after two failed evidence-backed attempts at the same problem, when evidence contradicts itself, when a costly technical ruling must be made while the user is away, or when the user says "use advisor", "consult", or "get a second opinion".
 ---
 
 # Consult — Second Opinion When Stuck
