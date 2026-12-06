@@ -5,13 +5,13 @@ description: Scoped workflow for coordinated features and changes — clarify re
 
 # Coordinated Feature — Fast Path
 
-For coordinated changes scoped to hours: one short in-chat plan, then code. No design docs, multi-phase process, or summary files. This file is the whole workflow: load no other `dev-*` skill unless a step names it, and run no review, second opinion, or subagent unless the user or the repository's instructions ask. Repository instructions and project skills override this file wherever they cover the same ground; use the commands and conventions they list instead of rediscovering them.
+For coordinated changes scoped to hours: one short in-chat plan, then code. No design docs, multi-phase process, or summary files. This file is the whole workflow: load no other `dev-*` skill unless a step names it, and run no review, second opinion, or subagent unless the user or the repository's instructions ask (Step 4 may recommend a review; it never starts one). Repository instructions and project skills override this file wherever they cover the same ground; use the commands and conventions they list instead of rediscovering them.
 
 **Downgrade** to `dev-feature-lite` when the path is obvious and needs no plan or user decision. **Escalate** when the root cause is unknown → `dev-debug`, or several architectures are viable → `dev-problem-solving`. Say which and why in one line.
 
 ## Rules
 
-- **No silent scope cuts.** Implement every part of the plan. If a part proves harder than planned, or a stub or `TODO` is tempting, stop and tell the user first. Approved leftovers go under "Deferred" in the report.
+- **No silent scope cuts.** Implement every part of the user's request and the plan. If a part proves impossible or harder than planned, or a stub or `TODO` is tempting, stop and tell the user first; never commit or push a reduced scope before they agree. Approved leftovers go under "Deferred" in the report.
 - **Never delete, skip, weaken, or narrow a test to get green** — a blocking test is a finding to raise with the user.
 - **Paths outside the repository are read-only** unless the user explicitly confirms an edit; copy what you need into the project and adapt the copy.
 - **Reuse before building:** project utilities, standard-library/native features, and installed dependencies before custom code; no new package unless the plan names it. Share code only when meaning and ownership align — don't widen a private API or couple unrelated modules to remove similar lines.
@@ -25,7 +25,7 @@ Skip when nothing is ambiguous. Otherwise ask **at most 3 questions in one batch
 
 ## Step 2 — Plan, then go
 
-If repository or user instructions name a lessons store, or `docs/knowledge/INDEX.md` exists, consult it and read only the notes matching the task. Then post a plan of at most ~10 lines and **start implementing without waiting** — it is a heads-up the user can interrupt, not a gate (unless the user or their setup requires approval):
+If repository or user instructions name a lessons store, or `docs/knowledge/INDEX.md` exists, consult it and read only the notes matching the task. Then post a plan of at most ~10 lines before the first edit, even when research or a consult ran first, and **start implementing without waiting** — it is a heads-up the user can interrupt, not a gate (unless the user or their setup requires approval):
 
 ```
 Plan: <one-line goal>
@@ -45,7 +45,7 @@ No alternatives section, no risk matrix.
 
 ## Step 4 — Finish
 
-- Check what you wrote against the Rules: unnecessary layers, speculative code, comment narration, unplanned scope. Use what is already in context; read the diff only for files written by subagents, scripts, or code generators. Run `git status --short` once to catch stray debug, temp, or generated files. Simplify within scope without weakening the contract or the tests.
+- Check what you wrote against the Rules: unnecessary layers, speculative code, comment narration, unplanned scope. Use what is already in context. When a subagent wrote code, read its diff and rerun the required checks in this session before reporting; read the diff of files written by scripts or code generators too. Run `git status --short` once to catch stray debug, temp, or generated files and changes the task did not intend (lockfile bumps, formatter churn): revert them or ask, never commit them silently. Simplify within scope without weakening the contract or the tests.
 - Iterate with focused checks; after the last edit, run the repository-required checks once and rerun a check only when its inputs changed since it passed. Keep output quiet (summary reporter or failure tail) and give long commands a timeout that lets them finish in one call. Fix what you broke. After two failed fixes for the same failure, stop patching and revisit the plan's assumption with the user.
 - Report in a few sentences: what changed and where, `Checks: <commands> — passed after last edit` (or the exact failure), checks that could not run, and any "Deferred" items. Never present a skipped check as a pass.
-- Write a `dev-knowledge` note only when a non-obvious pitfall surprised you and the project permits capture. No review offer or extra workflow after completion.
+- Write a `dev-knowledge` note only when a non-obvious pitfall surprised you and the project permits capture. When the diff changes a public contract, a persisted format or migration, authentication or another trust boundary, or concurrency, or exceeds ~300 changed lines, end the report with one line recommending a `dev-review` scaled to that risk; otherwise no review offer or extra workflow after completion.
