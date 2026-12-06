@@ -58,6 +58,8 @@ First-party `actions/*` are lower risk; third-party actions (`pnpm/*`,
 
 ## Node + pnpm
 
+For a Vite+ workspace, see the `vite-plus` skill for `setup-vp` or the project-local CLI. Run the project's `vp check`, tests, and relevant builds with the pinned toolchain.
+
 One action does it all: `pnpm/setup` installs the pnpm version pinned in
 `package.json` (`packageManager` or `devEngines.packageManager`), uses it to
 install the requested Node.js runtime, runs `pnpm install`, and with

@@ -1,6 +1,6 @@
 ---
 name: js-conventions
-description: JavaScript and TypeScript project conventions for Node.js 24+, pnpm, ESM, ES2024+, async patterns, type safety, error handling, format and lint configuration (Biome, XO, or ESLint), and post-edit validation. Use when writing or modifying .js, .jsx, .mjs, .ts, .tsx, or .mts files.
+description: JavaScript and TypeScript project conventions for Node.js 24+, pnpm, ESM, ES2024+, async patterns, type safety, error handling, Vite+ (Oxlint and Oxfmt), existing Biome, XO, or ESLint setups, and post-edit validation. Use when writing or modifying .js, .jsx, .mjs, .ts, .tsx, or .mts files.
 ---
 
 # JavaScript and TypeScript Conventions
@@ -9,24 +9,25 @@ Apply these conventions in JavaScript and TypeScript projects. These rules are w
 
 ## Package Manager
 
-- Use `pnpm`, not `npm` or `yarn`.
+- Prefer `pnpm` for new projects. In an existing project, use the package manager declared by the project and its lockfile.
 
 ## Format and Lint Toolchain
 
-A project has exactly one authoritative formatter/linter setup. Detect it before writing or reformatting code, and never run a second one over the same files.
+Detect the active formatter and linter for the affected files before editing. Project scripts, workspace configuration, and CI define what runs, including any scope split between tools.
 
-Detection order — first match wins:
+If scripts and CI do not establish the toolchain, check these signals in order.
 
-1. [Biome](https://biomejs.dev/) — `biome.json`, `biome.jsonc`, or `@biomejs/biome` in `devDependencies`. See [Biome (when present)](#biome-when-present).
-2. [XO](https://github.com/xojs/xo) — `xo.config.ts`, `xo.config.js`, an `xo` field in `package.json`, or `xo` in `devDependencies`. See [XO (when present)](#xo-when-present).
-3. [ESLint](https://eslint.org/docs/latest/use/configure/configuration-files) — `eslint.config.{js,mjs,ts}` (flat config) or a legacy `.eslintrc*`.
-4. Nothing configured — for a new project prefer Biome: one binary covers formatting, linting, and import sorting, so no Prettier is needed. Ask before adding it to an existing project.
+1. **Vite+ (Oxlint and Oxfmt)** — a `vite-plus` dependency and a `lint` or `fmt` block in `vite.config.*` for the corresponding tool. See [Vite+](#vite).
+2. **Standalone Oxlint** — `.oxlintrc.json`, `.oxlintrc.jsonc`, `oxlint.config.{ts,mts}`, or an `oxlint` dependency. Use the existing formatter alongside it.
+3. [Biome](https://biomejs.dev/) — `biome.json`, `biome.jsonc`, or `@biomejs/biome` in `devDependencies`. See [Biome (when present)](#biome-when-present).
+4. [XO](https://github.com/xojs/xo) — `xo.config.ts`, `xo.config.js`, an `xo` field in `package.json`, or `xo` in `devDependencies`. See [XO (when present)](#xo-when-present).
+5. [ESLint](https://eslint.org/docs/latest/use/configure/configuration-files) — `eslint.config.*` (flat config) or a legacy `.eslintrc*`.
 
-Whatever is found, follow it exactly: change the code to fit the config, not the config to fit the code. Do not introduce Prettier — Biome and XO both format.
+When choosing a toolchain for a new project, recommend Vite+ (Oxlint and Oxfmt) first. For routine edits to an existing project, follow its current setup and adjust code to fit its configuration. Add or migrate tooling when the task calls for it.
 
 ## Code Style
 
-- Read and follow code style rules defined in Biome config (`biome.json` / `biome.jsonc`), XO config, ESLint config, or the ESLint/XO section in `package.json`.
+- Read and follow the active formatter and linter settings, including Vite+ `lint` and `fmt`, standalone Oxlint, Biome, XO, or ESLint config.
 - Use single quotes for strings.
 - Use `const` for variables that are never reassigned. Use `let` only when reassignment is required.
 - Use camelCase for constants and variables. Prefer camelCase over UPPER_SNAKE_CASE for constants; note that Biome's recommended `useNamingConvention` (see `biome-js`) still permits CONSTANT_CASE for module-level `const`s, so existing CONSTANT_CASE constants are not lint errors — just don't introduce new ones.
@@ -80,7 +81,7 @@ Whatever is found, follow it exactly: change the code to fit the config, not the
 
 ## Lint Rules and Suppressions
 
-- If a rule needs to be disabled, prefer changing the project config (`biome.json` / `biome.jsonc`, `eslint.config.js`, or `xo.config.{js,ts}`) instead of adding inline disable comments.
+- For a rule exception that applies to a group of files, prefer a scoped override in the active project config.
 - Explain the justification to the user and ask for confirmation before disabling a lint rule.
 - Do not disable `unicorn/no-process-exit` (ESLint/XO) or `correctness.noProcessGlobal` (Biome). Both stop reporting once you `import process from 'node:process'` — do that instead.
 - Only use narrow, justified, single-line suppressions, and always include a reason.
@@ -92,6 +93,8 @@ Whatever is found, follow it exactly: change the code to fit the config, not the
   const path = require('node:path')
   ```
 
+  Oxlint uses `// oxlint-disable-next-line plugin/rule -- reason`.
+
   Biome — reason after `:` is mandatory; target the most specific category ([suppression syntax](https://biomejs.dev/analyzer/suppressions/)):
 
   ```ts
@@ -99,8 +102,14 @@ Whatever is found, follow it exactly: change the code to fit the config, not the
   const payload = raw as any;
   ```
 
-- Never suppress a whole file: no `/* eslint-disable */`, no top-of-file `// biome-ignore-all`. If a rule must be off for a path, add a scoped `overrides` entry in the config and document why (requires user approval).
+- Keep suppressions scoped to the affected line or rule. For a rule that must be off for a path, add a scoped `overrides` entry in the config and document why (requires user approval).
 - Biome range suppressions (`// biome-ignore-start` / `// biome-ignore-end`) are a last resort for generated blocks; every start needs a matching end.
+
+## Vite+
+
+- Use the `vite-plus` skill for project setup, `vite.config.ts`, Oxlint rules and type checking, Oxfmt, VS Code, and CI.
+- Run the project's validation script when it defines the expected checks. Otherwise, run `vp check` (or `pnpm exec vp check` with the project-local CLI). To fix edited files, use `vp check --fix <paths>`, then rerun the check.
+- Confirm `lint.options.typeAware` and `lint.options.typeCheck` before counting `vp check` as TypeScript validation. Keep project-specific type-check scripts for anything outside that check's coverage.
 
 ## Biome (when present)
 
@@ -235,23 +244,23 @@ Do not add these legacy packages to new projects. Use the modern replacement ins
 
 ## Post-Edit Validation
 
-- After modifying code, run `pnpm lint:fix` when both conditions are true:
-  - The project `package.json` has a `lint:fix` script.
-  - The working directory contains `pnpm-lock.yaml`.
-- For XO and ESLint projects, also run `pnpm lint` after `pnpm lint:fix` to surface remaining failures.
-- For Biome projects, run `pnpm biome check --write .` (or the `lint:fix` script), then `pnpm biome lint .` to surface what auto-fix could not resolve. Never add `--unsafe` to make it pass.
-- For TypeScript projects, also run `pnpm tsc --noEmit`. No linter — Biome included — replaces the type checker.
+- For Vite+ projects, follow the [Vite+ workflow](#vite) above.
+- For other setups, run the project's `lint:fix` and `lint` scripts when present. Without scripts, use the configured tools directly, such as `pnpm exec oxlint` in a pnpm project with standalone Oxlint.
+- When using Biome directly, run `biome check --write` on the edited paths, then `biome lint` to surface remaining failures. Keep unsafe fixes out of routine validation.
+- For TypeScript projects, run the project's type-check command if it is separate from lint. If the existing checks do not cover TypeScript diagnostics and there is no dedicated command, run the local `tsc --noEmit`.
 
 ## Pre-finalize checklist
 
-- Lint (`biome`, `xo`, or `eslint` — whichever the project uses) passes, or remaining failures are reported to the user.
-- Formatting was applied by the project's formatter (`biome format` / `xo --fix`), not by hand.
+- The project's lint and type checks pass, or remaining failures are reported to the user.
+- Edited files pass the project's formatter.
 - No `any`, no unused code, no unexplained suppressions.
 - Errors thrown as `Error`, with `cause` when wrapping a lower-level error.
 - Project's existing lint config respected — no new rule overrides added without approval.
 
 ## References
 
+- `vite-plus` skill — Vite+ setup and validation with Oxlint and Oxfmt
+- [Oxlint configuration](https://oxc.rs/docs/guide/usage/linter/config)
 - Biome: [docs home](https://biomejs.dev/), [getting started](https://biomejs.dev/guides/getting-started/), [configuration reference](https://biomejs.dev/reference/configuration/), [CLI reference](https://biomejs.dev/reference/cli/), [JS/TS lint rules](https://biomejs.dev/linter/javascript/rules/), [suppressions](https://biomejs.dev/analyzer/suppressions/), [migrate from ESLint and Prettier](https://biomejs.dev/guides/migrate-eslint-prettier/)
 - `biome-js` skill — XO-strict Biome config, XO-to-Biome rule map, VS Code save-time setup
 - XO: [repository and rule documentation](https://github.com/xojs/xo)

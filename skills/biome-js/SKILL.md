@@ -7,6 +7,8 @@ description: Use when configuring Biome for JavaScript or TypeScript projects, e
 
 Use Biome as the single fast formatter, linter, import organizer, and safe-fix runner for JavaScript and TypeScript projects. The target style is XO-strict where Biome can express it, with explicit notes for XO rules Biome cannot fully replace.
 
+Use this workflow when the project uses Biome or explicitly chooses it. For the default toolchain recommendation in new projects, follow `js-conventions`. See `vite-plus` for configuring Oxlint and Oxfmt through Vite+.
+
 ## Baseline Workflow
 
 1. Inspect existing tooling before changing anything:

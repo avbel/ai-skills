@@ -158,6 +158,7 @@ Or drop the file directly — claude.ai accepts markdown uploads.
 | `biome-js` | Biome formatter, linter, XO migration, VS Code |
 | `fastify-js` | Fastify 5 plugins, schemas, hooks, error handling, testing |
 | `hono-js` | Routing, middleware, validation, RPC, CLI docs/search |
+| `vite-plus` | Vite+ setup, migration, Oxlint, Oxfmt, Vitest, builds, and CI |
 | `vitest-js` | vitest.config, `vi` mocking, snapshots, coverage, browser mode |
 | `cacheable-js` | Keyv, L1/L2, wrap/memoize, hooks, distributed sync |
 | `clickhouse-js` | MergeTree, schema, aggregates, materialized views, Node client |
@@ -174,7 +175,7 @@ Or drop the file directly — claude.ai accepts markdown uploads.
 
 | Skill | Covers |
 |-------|--------|
-| `js-conventions` | Node.js 24+, pnpm, ESM, type safety, Biome/XO/ESLint |
+| `js-conventions` | Node.js 24+, pnpm, ESM, type safety, Vite+/Oxlint |
 | `typescript-6` | Existing TS 6 projects, pinned API, TS 7 blockers |
 | `typescript-7` | Native compiler, new projects, TypeScript 6 migration |
 | `nodejs-26` | Temporal, V8 14.6, Undici 8, ffi, removals |
@@ -208,11 +209,6 @@ Cross-language workflow skills sharing one philosophy: cheapest sufficient proce
 | `dev-consult` | Second opinion when stuck: fresh stronger context, capped |
 | `dev-knowledge` | Capture lessons in configured memory or linked project notes |
 | `dev-code-style` | Compact, readable code with justified abstractions and sparse, purposeful comments |
-
-### Practices
-
-| Skill | Covers |
-|-------|--------|
 
 ### CI / DevOps
 
