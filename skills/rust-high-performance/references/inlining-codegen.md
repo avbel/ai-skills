@@ -5,7 +5,7 @@ How rustc/LLVM decide what to inline, which attributes and hints change that, an
 ## How rustc decides today (read before adding any attribute)
 
 - All four forms (`none`, `#[inline]`, `#[inline(always)]`, `#[inline(never)]`) are hints. `always` is honoured "in all but the most exceptional cases". Inlining is not transitive: if `f` calls `g` and both must inline at a call site, both need attributes.
-- `#[inline]` is ignored on `#[no_mangle]`/`#[export_name]` functions. On `async fn`, honouring it on the generated `poll` is a 1.101 nightly change; do not rely on it on stable.
+- `#[inline]` is ignored on `#[no_mangle]`/`#[export_name]` functions. On `async fn`, honouring `#[inline]` on the generated `poll` lands in Rust 1.101 (2026-12-24); do not rely on it on ≤ 1.100.
 - Generic functions are implicitly inlinable (instantiated in the caller's crate). Before Rust 1.75 a non-generic function without `#[inline]` could never be inlined into another crate without LTO.
 - **Rust 1.75**: small *leaf* non-generic functions are automatically cross-crate inlinable in optimized, non-incremental builds. Leaf means the MIR body makes no calls (bounds-check panics count as statements, not calls), has no unwind landing pads or non-trivial drops, and is under an internal size threshold. `#[inline(never)]` opts out and forces a real symbol. Incremental compilation (`incremental = true`) and `opt-level = 0` disable the inference, so dev-profile numbers differ from release.
 - Within one crate, the MIR and LLVM inliners already decide by cost model; private functions rarely need attributes.
@@ -115,7 +115,7 @@ Source: https://matklad.github.io/2021/07/09/inline-in-rust.html (same trick as 
 - Too much inlining is a real cost: larger hot loops miss the i-cache/uop-cache.
 Source: https://nnethercote.github.io/perf-book/build-configuration.html
 
-## `std::hint` status (stable 1.99.1)
+## `std::hint` status (stable 1.100.1)
 
 | API | Status | Since |
 |---|---|---|

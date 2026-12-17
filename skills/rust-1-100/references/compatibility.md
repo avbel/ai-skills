@@ -1,6 +1,10 @@
 # Rust 1.100 Compatibility Notes
 
-Checklist of changes in 1.100.0 that can break existing code. Sources: <https://releases.rs/docs/1.100.0/> and the release announcement.
+Checklist of changes in 1.100.0 (and point release 1.100.1) that can break existing code. Sources: <https://releases.rs/docs/1.100.0/>, `RELEASES.md`, and the release announcements.
+
+## Point release 1.100.1 (2026-11-27)
+
+Target **1.100.1** rather than 1.100.0: fixes a regression where some types were not inferred as implementing `Iterator` due to an unstable `const Iterator` change (rust#166229).
 
 ## Never type fallout
 
@@ -35,7 +39,7 @@ Checklist of changes in 1.100.0 that can break existing code. Sources: <https://
 
 ## Toolchain / targets
 
-- **`i686-pc-windows-gnu`** moved to Tier 2 *without* host tools.
+- **`i686-pc-windows-msvc`** moved to Tier 1 *without* host tools and **`i686-pc-windows-gnu`** moved to Tier 2 *without* host tools (cross-compile from a 64-bit host; prebuilt `std` remains available).
 - WASI SDK bumped 33 → 34 (wasm targets); `wasm32-wasip3` is Tier 2.
 - windows-gnullvm now always links libunwind statically.
 - Test harness allows repeated `--test-threads`/`--color` (last wins).

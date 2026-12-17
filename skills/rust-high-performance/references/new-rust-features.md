@@ -1,7 +1,7 @@
 # Performance-relevant Rust features by version (1.75 -> 1.102 nightly)
 
-Stable at research time: **1.100.0** (2026-11-12; LLVM 23 since 1.99). Nightly is 1.102 (stable 2027-02-04). Six-week train: 1.90 (2025-09-18), 1.91 (10-30), 1.92 (12-11), 1.93 (2026-01-22), 1.94 (03-05), 1.95 (04-16), 1.96 (05-28), 1.97 (07-09), 1.98 (08-20), 1.99 (10-01), 1.100 (11-12).
-Primary source for every version number: https://github.com/rust-lang/rust/blob/master/RELEASES.md (also https://doc.rust-lang.org/stable/releases.html), cross-checked with release posts at `https://blog.rust-lang.org/YYYY/MM/DD/Rust-1.N.0/`. Beta/nightly items from https://releases.rs/. Full per-release feature write-ups with samples: `rust-1-99` and `rust-1-100` skills.
+Stable at research time: **1.100.1** (2026-11-27; 1.100.0 shipped 2026-11-12; LLVM 23 since 1.99; checked 2026-12-17). Beta is **1.101.0** (stable 2026-12-24); nightly is **1.102.0** (branching 2026-12-18, stable 2027-02-04). Six-week train: 1.90 (2025-09-18), 1.91 (10-30), 1.92 (12-11), 1.93 (2026-01-22), 1.94 (03-05), 1.95 (04-16), 1.96 (05-28), 1.97 (07-09), 1.98 (08-20), 1.99 (10-01), 1.100 (11-12), 1.101 (12-24).
+Primary source for every version number: https://github.com/rust-lang/rust/blob/master/RELEASES.md (also https://doc.rust-lang.org/stable/releases.html), cross-checked with release posts at `https://blog.rust-lang.org/YYYY/MM/DD/Rust-1.N.0/`. Beta/nightly items from https://releases.rs/. Full per-release feature write-ups with samples: `rust-1-99`, `rust-1-100`, and `rust-1-101` skills.
 
 ## Toolchain and build
 
@@ -86,22 +86,23 @@ Primary source for every version number: https://github.com/rust-lang/rust/blob/
 | `BTreeMap::append` optimized, `From<T> for LazyLock`, `NonZero` range iteration | 1.96 |
 | `Atomic*::from_mut/get_mut_slice/from_mut_slice`, `str::substr_range`, `subslice_range`, `strip_circumfix`, `String::from_utf16le/be` | 1.98 |
 | `Vec::into_parts/from_parts`, `Box::into_non_null`, `String::from_utf8_lossy_owned`, `VecDeque::retain_back`, `LocalKey<Cell<T>>::update`, `IntoIterator for Box<[T; N]>` | 1.99 |
-| **`Allocator` trait stable for `Vec`/`Box`** (+ blanket impls for `&A`, `&mut A`, `Box<A>`, `Rc<A>`, `Arc<A>`), `mem::DropGuard`, `mem::conjure_zst` | **1.100** |
+| **`Allocator` trait stable for `Vec`/`Box`** (`Global`, `System`, `&A`, `&mut A`, `Box<A>`, `Rc<A>`, `Arc<A>`, `*_in`/`*_with_allocator`), `Vec::from_fn`, `Box::take`/`{Box,Rc,Arc}::map`, `{str,[T]}::trim_{prefix,suffix}`, `Path::trim_prefix`, `bool::toggle`, `UnsafeCell::{replace,as_ref_unchecked,as_mut_unchecked}`, `mem::DropGuard`, `mem::conjure_zst` | **1.100** |
+| **`SyncView`**, **`{Rc,Arc}::is_unique`**, **`<[T]>::split_once`/`rsplit_once`**, **`{u8..usize}::{funnel_shl,funnel_shr,unchecked_funnel_shl,unchecked_funnel_shr}`** (`const`), **`#[inline]` on `async fn` poll**, `RawWakerVTable` 8-byte alignment | **1.101** (2026-12-24) |
 
 ## Beta and nightly (do not depend on in stable products)
 
-| Item | Status 2026-11-21 | Why it matters |
+| Item | Status 2026-12-17 | Why it matters |
 |---|---|---|
-| `bool::toggle`, `unsafe_cell_access`, integer min/max intrinsics | 1.101/1.102 nightly | did not make the 1.100 train; recheck before relying |
-| `slice_split_once`, `funnel_shifts`, `#[inline]` honoured on the generated `poll` of `async fn`, min external LLVM 22 | 1.101 beta (stable 2026-12-24) | inlining control for async hot paths |
+| Next-gen trait solver (`-Znext-solver=globally`) | stabilized on master Dec 2026 (1.102, stable 2027-02-04) | compile-time & coherence; replaces legacy trait solver globally |
+| `alignment_type`, `windows_unix_domain_sockets`, `static-pie` on all musl targets | 1.102 nightly (branching 2026-12-18) | layout typing, cross-platform IPC, hardened static binaries |
+| Parallel front-end (`-Zunstable-options --jobs-frontend=N`) | **on by default on nightly since `nightly-2026-11-14`** (2 threads default) | up to -44 % `cargo check` wall-time at 8 threads; pass `--jobs-frontend=1` to opt out |
+| `'fast'` floating-point intrinsics (`fadd_fast`, etc.) | deprecated on nightly Dec 2026 | use stable `algebraic_*` (1.98) instead |
 | `std::simd` (`portable_simd`, #86656) | nightly only | use `as_chunks` + safe `#[target_feature]` or stable SIMD crates instead |
 | `hint::likely` / `hint::unlikely` (`likely_unlikely`, #151619) | nightly only | use `cold_path` |
 | Explicit tail calls (`become`) and `loop_match` | unstable; 2026 project goal | guaranteed TCO for interpreters and state machines |
-| Parallel front-end (`-Z threads=N`) | nightly only; 2026 goal to stabilize | faster `cargo check`/build on many cores |
 | `-Z pack-coroutine-layout` | nightly experiment | smaller async state machines (nested futures grow superlinearly) |
 | Polonius alpha borrow checker | on nightly since 2026-08; stabilization planned | fewer clones to appease the borrow checker |
-| Next-gen trait solver | on nightly since 2026-08 | compile-time; "Compiler performance optimization" goal tracks regressions |
-| MIR move elimination (RFC 2026-04), in-place initialization | goals | remove memcpy of large moves; construct big values in place |
+| MIR move elimination (1/6 merged Dec 2026), in-place initialization | landing / goals | remove memcpy of large moves; construct big values in place |
 | Cranelift backend (`-Zcodegen-backend=cranelift`) | nightly | faster debug builds |
 
-Sources: https://releases.rs/docs/1.100.0/ · https://releases.rs/docs/1.101.0/ · https://goals.rust-lang.org/2026/goals.html · https://blog.rust-lang.org/2026/08/04/enabling-polonius-alpha-on-nightly/ · https://doc.rust-lang.org/nightly/unstable-book/library-features/portable-simd.html
+Sources: https://releases.rs/docs/1.100.0/ · https://releases.rs/docs/1.101.0/ · https://releases.rs/docs/1.102.0/ · https://blog.rust-lang.org/2026/11/16/enabling-parallel-frontend-on-nightly/ · https://goals.rust-lang.org/2026/goals.html · https://blog.rust-lang.org/2026/08/04/enabling-polonius-alpha-on-nightly/ · https://doc.rust-lang.org/nightly/unstable-book/library-features/portable-simd.html

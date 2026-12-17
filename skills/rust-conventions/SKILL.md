@@ -11,27 +11,30 @@ When driving an LLM to produce Rust that follows these conventions, also apply [
 
 ## General
 
-- Use Rust edition 2024 or later when the project allows it.
+- Use Rust edition 2024 or later when the project allows it (enables `let` chains, `unsafe extern` blocks, `#[unsafe(no_mangle)]`/`#[unsafe(naked)]`, and workspace `default-features = false` overrides on 1.99+).
 - After Rust code changes, run `cargo fmt` and `cargo clippy` when available and appropriate for the repository.
-- When introducing or tightening lint policy, prefer Cargo-level Clippy lint groups over ad hoc command-only flags so CI, IDEs, and local runs share one policy.
-- Encode incompatible target, platform, and feature combinations with `compile_error!` or `cfg` gates so unsupported builds fail early with a clear message.
+- When introducing or tightening lint policy, prefer Cargo-level lint tables (`[lints.clippy]`, `[lints.rust]`, and `[lints.cargo]` on Rust 1.100+) over ad hoc command-only flags so CI, IDEs, and local runs share one policy. Use `.cargo/config.toml` `build.warnings` (1.97+) rather than `RUSTFLAGS=-Dwarnings` to preserve the build cache.
+- Encode incompatible target, platform, and feature combinations with `compile_error!`, `cfg_select!` (1.95+, replacing `cfg-if`), or `cfg` gates so unsupported builds fail early with a clear message.
 - Prefer compile-time or debug-time invariant checks over relying on comments for safety-critical protocols.
 
 ## Clippy Lint Policy
 
-For strict Rust projects, add lint groups in `Cargo.toml` using Cargo's `[lints.clippy]` table:
+For strict Rust projects, add lint groups in `Cargo.toml` using Cargo's `[lints]` tables:
 
 ```toml
 [lints.clippy]
 pedantic = { level = "deny", priority = -1 }
 nursery = { level = "warn", priority = -1 }
+
+[lints.cargo]
+unused_dependencies = "warn" # Rust 1.100+
 ```
 
 - Use `pedantic = "deny"` to make high-signal Clippy style and correctness lints part of the build contract.
 - Use `nursery = "warn"` because nursery lints are useful but can be newer, noisier, or more likely to change.
 - Keep `priority = -1` on lint groups so project-specific lint exceptions can override individual lints with the default priority.
-- Prefer targeted lint exceptions in `Cargo.toml` for crate-wide policy and `#[allow(clippy::lint_name)]` only for narrow, justified local cases.
-- If a project already has `[workspace.lints.clippy]`, put the policy there and opt crates into it with `[lints] workspace = true`.
+- Prefer targeted lint exceptions in `Cargo.toml` for crate-wide policy and `#[expect(clippy::lint_name, reason = "...")]` over `#[allow(...)]` for narrow local overrides so stale suppressions are caught automatically.
+- If a project already has `[workspace.lints.clippy]` (or `[workspace.lints.cargo]`), put the policy there and opt crates into it with `[lints] workspace = true`.
 - After changing lint policy, run `cargo clippy --all-targets --all-features` unless the repository documents a narrower command.
 
 ## Naming
@@ -67,10 +70,12 @@ nursery = { level = "warn", priority = -1 }
 ## Error Handling
 
 - Default to `Result<T, E>` for functions that can fail.
+- For statically unreachable error paths on Rust 1.100+, model them as `Result<T, !>` (where `std::convert::Infallible` is now an alias of `!`) rather than empty enums or `expect("impossible")`.
 - Reserve `panic!` for contract violations, broken invariants, and unrecoverable states.
 - Prefer `expect("reason")` over `unwrap()` when failure is impossible.
 - `unwrap()` and `expect()` are acceptable in tests, examples, and prototypes.
 - Use `?` for error propagation instead of manual `match` on `Result`.
+- Use `let` chains (`if let ... && let ...`, Rust 1.88+ / edition 2024) to flatten nested pattern-matching guards.
 - Encode invariants in the type system with validated newtype constructors when practical.
 
 ## Numeric and Monetary Invariants
@@ -133,8 +138,10 @@ nursery = { level = "warn", priority = -1 }
 - Keep lock acquisition order consistent across the crate and document it when multiple locks may be held together.
 - For subsystems with multiple lock classes, document a lock hierarchy with stable rank names. When practical, enforce the hierarchy in debug builds or behind an opt-in diagnostics feature.
 - When operations cross module boundaries while holding locks, document both lock rank and module ownership so cross-module deadlock patterns can be reviewed.
+- Prefer `std::sync::LazyLock` / `OnceLock` (and `LazyCell` / `OnceCell` for single-threaded use) over `lazy_static` or `once_cell` on MSRV ≥ 1.80.
+- On Rust 1.101+, use `std::sync::SyncView<T>` when a struct contains a `!Sync` field that only needs `&mut` (exclusive) access, avoiding an unnecessary `Mutex`.
 - Do not create orphan background work. Every spawned thread or task should have an owner, cancellation/shutdown path, and join/abort/drain decision.
-- Treat cancellation and shutdown as protocols for code that performs external effects. Reserve resources before an `.await`, then commit in a distinct step after cancellation-sensitive work is safe to finish.
+- Treat cancellation and shutdown as protocols for code that performs external effects. Reserve resources before an `.await`, then commit in a distinct step after cancellation-sensitive work is safe to finish. On Rust 1.100+, prefer `std::mem::DropGuard` (`DropGuard::dismiss` on commit) over ad hoc `Drop` structs for transactional rollback on early return, `?`, or panic.
 
 ## Testing
 

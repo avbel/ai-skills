@@ -5,7 +5,7 @@ description: Rust 1.100.0 (2026-11-12) new features — never type `!` stable, `
 
 # Rust 1.100 — New Features
 
-Rust 1.100.0 was released on **2026-11-12** (branched from master 2026-09-25). Use this skill when a project targets Rust ≥ 1.100 or uses its new APIs. For the previous release see the [`rust-1-99`](../rust-1-99/SKILL.md) skill (C-variadic definitions, raw-pointer layout, `Box<[T; N]>` iteration). For the full compatibility notes see [references/compatibility.md](references/compatibility.md).
+Rust 1.100.0 was released on **2026-11-12** (branched from master 2026-09-25), followed by **1.100.1** on **2026-11-27** (fixing an `Iterator` trait-inference regression from unstable `const Iterator`, rust#166229 — target **≥ 1.100.1** when pinning 1.100). Use this skill when a project targets Rust ≥ 1.100 or uses its new APIs. For adjacent releases see [`rust-1-99`](../rust-1-99/SKILL.md) (C-variadic definitions, raw-pointer layout, `Box<[T; N]>` iteration) and [`rust-1-101`](../rust-1-101/SKILL.md) (`SyncView`, `#[inline]` on `async fn`, `{Rc,Arc}::is_unique`). For the full compatibility notes see [references/compatibility.md](references/compatibility.md).
 
 - Announcement: <https://blog.rust-lang.org/2026/11/12/Rust-1.100.0/>
 - Detailed changelog: <https://releases.rs/docs/1.100.0/>
@@ -84,7 +84,7 @@ Rules and guidance:
 - Unlike `GlobalAlloc`, `Allocator` **must support zero-sized allocations** and returns `Result<NonNull<[u8]>, AllocError>` instead of null pointers — wrap `libc::malloc`-style backends so `0`-size requests return a valid dangling non-null.
 - Equivalence matters: an allocator referenced via `&A`/`&mut A`/`Box<A>`/`Rc<A>`/`Arc<A>` (blanket impls stabilized in 1.100), moved, or subtype-coerced is *equivalent* to the original and may deallocate its blocks. Copying/cloning creates an equivalent allocator only if the (still experimental) `AllocatorClone` trait is implemented.
 - An allocator that owns its buffer by value (e.g. `MyAlloc([u8; N])`) cannot be soundly created without being pinned or otherwise immovable — prefer ZSTs, references, or smart pointers as the allocator type.
-- Construct with the `*_in` constructors (`Vec::new_in`, `Vec::with_capacity_in`, `Box::new_in`); the constructor surface is still growing — check current rustdoc before using less common entry points.
+- Construct with the stabilized `*_in` / `*_with_allocator` surface: `Vec::{new_in, with_capacity_in, from_raw_parts_in, from_parts_in, into_raw_parts_with_allocator, into_parts_with_allocator, allocator}` and `Box::{new_in, from_raw_in, from_non_null_in, into_raw_with_allocator, into_non_null_with_allocator, allocator}`, plus `Global` and `System` `Allocator` impls. Fallible constructors (`Box::try_new_in` etc.) remain nightly.
 - If your type needs a global allocator (not per-collection), keep using `GlobalAlloc` + `#[global_allocator]`; `Allocator` is for per-collection control.
 
 ## `mem::DropGuard` — Closure on Every Exit Path
@@ -158,14 +158,25 @@ fn caller(mut x: u64) -> u64 {
 }
 ```
 
-## Stabilized API Impls
+## Stabilized APIs & Impls
 
-| Impls | Effect |
+| API / Impl | Effect |
 |---|---|
-| `Allocator` for `&A`, `&mut A`, `Box<T, A>`, `Arc<T, A>`, `Rc<T, A>` | share a custom allocator across collections without unsafe |
+| `Allocator` for `Global`, `System`, `&A`, `&mut A`, `Box<T, A>`, `Arc<T, A>`, `Rc<T, A>` | share a custom allocator across collections without unsafe |
+| `Vec::from_fn` | construct a `Vec` of length `n` from `|i| ...` without `collect` |
+| `str::trim_prefix` / `str::trim_suffix`, `[T]::trim_prefix` / `[T]::trim_suffix`, `Path::trim_prefix` | strip a prefix/suffix if present, returning `&self` unchanged otherwise |
+| `Box::take`, `Box::map`, `Rc::map`, `Arc::map` | project/transform smart pointers cleanly |
+| `bool::toggle` | in-place boolean flip (`flag.toggle()`) |
+| `UnsafeCell::replace`, `UnsafeCell::as_ref_unchecked`, `UnsafeCell::as_mut_unchecked` | ergonomic unchecked `UnsafeCell` access |
 | `PartialEq<Cow<'_, [U]>>` for `Vec<T, A>`, `&[T]`, `&mut [T]` | `vec == cow` and `slice == cow` comparisons compile now |
+| `Default` for `std::sync::Once`; `AsRef<T>` / `AsMut<T>` for `!` | ergonomics for once-init and never-typed APIs |
+| `os::windows::process::{ChildExt::main_thread_handle, CommandExt::show_window}` | Windows process controls |
 
-Also: `Iterator::{min,max}(_by_key)` switched which `Ord` methods they call — no behavior change for correct `Ord` impls, potentially different results for inconsistent ones. `-Cprofile-sample-use` (sample-profile PGO) is now stable. `wasm32-wasip3` is Tier 2.
+Other notable 1.100 changes:
+- **Compiler**: `-Cprofile-sample-use` (sample-profile PGO) is stable; next-gen trait solver enabled by default in `orphanck` (#160668); `volatile` accesses to non-AM memory are allowed to trap (#160564).
+- **Lints**: `dropping_references`, `dropping_copy_types`, and `undropped_manually_drops` now cover `drop_in_place`; `#[expect(dead_code)]` inside a dead parent no longer triggers `unfulfilled_lint_expectations`; new rustdoc lint `invalid_markdown_table`.
+- **Targets**: `wasm32-wasip3` promoted to Tier 2; `i686-pc-windows-msvc` demoted to Tier 1 *without* host tools and `i686-pc-windows-gnu` to Tier 2 *without* host tools.
+- **`Iterator::{min,max}(_by_key)`** switched which `Ord` methods they call — no behavior change for correct `Ord` impls, potentially different results for inconsistent ones.
 
 ## Cargo
 

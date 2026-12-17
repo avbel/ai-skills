@@ -1,6 +1,14 @@
 # Rust 1.99 Compatibility Notes
 
-Checklist of changes in 1.99.0 that can break existing code. Source: <https://releases.rs/docs/1.99.0/> (Compatibility Notes section), plus rust-src stability attributes.
+Checklist of changes in 1.99.0 (and point release 1.99.1) that can break existing code. Source: <https://releases.rs/docs/1.99.0/> and `RELEASES.md`.
+
+## Point release 1.99.1 (2026-10-15)
+
+If pinning the 1.99 train, use **1.99.1** rather than 1.99.0:
+
+- Fixed x86_64 miscompilation of FFI `bool` return values (rust#163911).
+- Fixed missing `wcslen` symbol on UEFI and embedded targets (rust#163614).
+- Added the rpath for `libLLVM` in the bundled LLD linker on macOS (rust#163947).
 
 ## Hard breaks
 
@@ -17,7 +25,7 @@ Checklist of changes in 1.99.0 that can break existing code. Source: <https://re
 
 - Legacy integral modules fully deprecated: `std::i32::MAX`, `std::u8::MIN`, … — use associated constants (`i32::MAX`, `u8::MIN`).
 - Legacy float-module constants deprecated the same way: `std::f32::MAX` → `f32::MAX`.
-- `Atomic*::fetch_update` deprecated in favor of `try_update`.
+- Prefer `Atomic*::try_update` (1.95) over `Atomic*::fetch_update` where available.
 
 ## Lints that newly fire
 

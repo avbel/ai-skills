@@ -2,7 +2,7 @@
 
 How to cut heap allocations, shrink types, and keep hot data in cache. Items marked **[measured]** were run on rustc 1.99.1, Apple M2 Max (aarch64, 128-byte cache line), 64-bit, `-O`. Default `repr(Rust)` layout is unspecified by the Reference, so size numbers are "true for this compiler", not guarantees; pin them with const asserts. Profile allocations with DHAT or the `dhat` crate first: a hot `malloc`/`free` in a general profiler is the signal.
 
-Crate versions (crates.io, 2026-11-08): smallvec 1.16 (2.0 is beta, do not adopt), arrayvec 0.7, heapless 0.9, tinyvec 1.13, compact_str 0.10, smol_str 0.3, ecow 0.3, thin-vec 0.2, bumpalo 3.20, lasso 0.7, crossbeam-utils 0.8, bitflags 2.13, modular-bitfield 0.13, top-type-sizes 0.2, dhat 0.3, slotmap 1.1, nonmax 0.5.
+Crate versions (crates.io, 2026-12-17): smallvec 1.16 (2.0.0-rc.2 is RC targeting Rust 1.100 / ed 2024; stay on 1.x until stable), arrayvec 0.7, heapless 0.9, tinyvec 1.13, compact_str 0.10, smol_str 0.3, ecow 0.3, thin-vec 0.2, bumpalo 3.20, lasso 0.7, crossbeam-utils 0.8, bitflags 2.13, modular-bitfield 0.13, top-type-sizes 0.2, dhat 0.3, slotmap 1.1, nonmax 0.5.
 
 Sources used throughout: PERF-HEAP https://nnethercote.github.io/perf-book/heap-allocations.html · PERF-SIZE https://nnethercote.github.io/perf-book/type-sizes.html · PERF-ITER https://nnethercote.github.io/perf-book/iterators.html · REF-LAYOUT https://doc.rust-lang.org/reference/type-layout.html · OPTION-REPR https://doc.rust-lang.org/std/option/index.html#representation
 
@@ -119,7 +119,7 @@ pub fn first_eight(xs: &[u32]) -> arrayvec::ArrayVec<u32, 8> {
 }
 ```
 
-**Caveat** (Perf Book): SmallVec "reliably reduces the allocation rate ... but its use does not guarantee improved performance"; each op pays an inline-vs-heap check; large `N` or `T` makes the value bigger than a `Vec` and moves cost more (types > 128 B are memcpy'd). The `union` feature drops the tag word. Depend on `smallvec = "1"`; 2.0 is beta.
+**Caveat** (Perf Book): SmallVec "reliably reduces the allocation rate ... but its use does not guarantee improved performance"; each op pays an inline-vs-heap check; large `N` or `T` makes the value bigger than a `Vec` and moves cost more (types > 128 B are memcpy'd). The `union` feature drops the tag word. Depend on `smallvec = "1"`; 2.0 is still RC.
 Sources: PERF-HEAP (Short Vecs) · https://docs.rs/smallvec/latest/smallvec/ · https://docs.rs/tinyvec/latest/tinyvec/
 
 ## A6. Small strings: `compact_str`, `smol_str`, `ecow`
@@ -181,7 +181,7 @@ pub fn build<'b>(bump: &'b bumpalo::Bump, n: u32) -> bumpalo::collections::Vec<'
 // per request: bump.reset()
 ```
 
-**Caveat**: alloc = bounds check + pointer bump, no individual free; **`Drop` is not run** for arena values (use `bumpalo::boxed::Box`, feature `boxed`, or keep arena data POD); `Bump` is `!Sync` (`bumpalo-herd` for rayon); memory is held until reset. The std `Allocator` trait stabilizes in Rust 1.100 (2026-11-12); check the 1.100 release notes for which `Vec`/`Box` `*_in` constructors are stable before relying on arena-backed std collections.
+**Caveat**: alloc = bounds check + pointer bump, no individual free; **`Drop` is not run** for arena values (use `bumpalo::boxed::Box`, feature `boxed`, or keep arena data POD); `Bump` is `!Sync` (`bumpalo-herd` for rayon); memory is held until reset. The core std `Allocator` trait is stable since Rust 1.100 for `Vec` and `Box` (`Vec::new_in`, `Vec::with_capacity_in`, `Box::new_in`, etc.); see `rust-1-100`.
 Sources: https://docs.rs/bumpalo/latest/bumpalo/ · https://rustc-dev-guide.rust-lang.org/memory.html · https://releases.rs/docs/1.100.0/
 
 ## A9. `mem::take` / `mem::replace` / `mem::swap` / `Option::take` instead of `clone`

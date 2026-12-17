@@ -5,7 +5,7 @@ description: Rust 1.99.0 (2026-10-01) new features — defining C-variadic funct
 
 # Rust 1.99 — New Features
 
-Rust 1.99.0 was released on **2026-10-01** (branched from master 2026-08-14, LLVM 23). Use this skill when a project targets Rust ≥ 1.99 or uses its new APIs. For the release after this one see the [`rust-1-100`](../rust-1-100/SKILL.md) skill (never type, `Allocator`, `DropGuard`). For the full compatibility notes see [references/compatibility.md](references/compatibility.md).
+Rust 1.99.0 was released on **2026-10-01** (branched from master 2026-08-14, LLVM 23), followed by **1.99.1** on **2026-10-15** (fixing an x86_64 FFI `bool` return-value miscompilation, missing `wcslen` on UEFI/embedded targets, and the macOS LLD rpath — target **≥ 1.99.1** when pinning the 1.99 train). Use this skill when a project targets Rust ≥ 1.99 or uses its new APIs. For later releases see [`rust-1-100`](../rust-1-100/SKILL.md) (never type, `Allocator`, `DropGuard`) and [`rust-1-101`](../rust-1-101/SKILL.md) (`SyncView`, `#[inline]` on `async fn`, `{Rc,Arc}::is_unique`). For the full compatibility notes see [references/compatibility.md](references/compatibility.md).
 
 - Announcement: <https://blog.rust-lang.org/2026/10/01/Rust-1.99.0/>
 - Detailed changelog: <https://releases.rs/docs/1.99.0/>
@@ -105,7 +105,7 @@ Before 1.99, passing a file module as proc-macro input failed with E0658 ("file 
 | `IntoIterator` for `Box<[T; N]>`, `&Box<[T; N]>`, `&mut Box<[T; N]>` | boxed arrays now iterate like arrays: `Box::new([1,2,3]).into_iter().sum::<i32>()` |
 | `Box::into_non_null` / `Box::from_non_null` | ownership transfer without a reference; the preferred alternative to unleaking `Box::leak` output |
 | `Vec::from_parts` / `Vec::into_parts` | build/deconstruct a `Vec` from/to (pointer, len, capacity) |
-| `String::from_utf8_lossy_owned` | lossy conversion reusing the input buffer |
+| `String::from_utf8_lossy_owned` / `FromUtf8Error::into_utf8_lossy` | lossy conversion reusing the input buffer |
 | `VecDeque::retain_back` | `retain` from the back |
 | `fs::set_times` / `fs::set_times_nofollow` | set access/modification times on an open file |
 | `LocalKey<Cell<T>>::update` | in-place thread-local update |
@@ -125,7 +125,8 @@ fn boxed_iter() -> i32 {
 - **`asm!` on x86**: 128-bit integers may be passed via vector registers.
 - **`RangeInclusive` iteration** is optimized; exhausted ranges may report different `start()`/`end()` and slice-index differently — these behaviors were never guaranteed.
 - **rustc suggestions** now prefer exact `#[doc(alias)]` names over fuzzy matches when suggesting a missing method.
-- **`riscv64-unknown-linux-musl`** promoted to Tier 2 with host tools.
+- **`riscv64gc-unknown-linux-musl`** promoted to Tier 2 with host tools.
+- **`static_position_independent_executables`** enabled on all GNU targets.
 - **Compiler**: LLVM 23; `-Ctarget-cpu` is now a target-modifier for AVR/AMDGCN/NVPTX.
 
 ## Cargo

@@ -32,11 +32,12 @@ Captures: `$name:fragment`. Substitute with `$name`. Mix literal tokens and meta
 | `tt` | a single token tree (most flexible — use in munchers) | **yes** |
 | `ident` | an identifier or keyword | **yes** |
 | `lifetime` | a lifetime, e.g. `'a` | **yes** |
-| `expr` | an expression | no (opaque) |
+| `expr` | an expression (Edition 2024+: also matches `const { ... }` and `_`) | no (opaque) |
+| `expr_2021` | an expression using pre-2024 grammar (no `const { ... }` or `_`) | no (opaque) |
 | `block` | a `{ ... }` block | no |
 | `stmt` | a statement (no trailing `;`) | no |
-| `pat` | a pattern (2021+: no top-level `|`) | no |
-| `pat_param` | a pattern allowing top-level `|` | no |
+| `pat` | a pattern (2021+: allows top-level `|` or-patterns) | no |
+| `pat_param` | a pattern disallowing top-level `|` (`PatternNoTopAlt`) | no |
 | `path` | a type/expr path, e.g. `::std::mem::replace` | no |
 | `ty` | a type | no |
 | `lit` / `literal` | a literal (incl. `-1`) | no |
@@ -63,9 +64,9 @@ macro_rules! vec_strs {
 }
 ```
 
-### Metavariable expressions
+### Metavariable expressions (nightly)
 
-Form `${ op(...) }` (RFC 1584), stabilized in **Rust 1.83** — gate behind your MSRV. With `ident` a bound metavar and `depth` an integer:
+Form `${ op(...) }` (RFC 3086, `#![feature(macro_metavar_expr)]`, still **nightly-only**). With `ident` a bound metavar and `depth` an integer:
 
 - `${count(ident)}` / `${count(ident, depth)}` — total repeats (innermost / at depth).
 - `${index()}` / `${index(depth)}` — current repetition index, counting outward.
@@ -76,9 +77,10 @@ Form `${ op(...) }` (RFC 1584), stabilized in **Rust 1.83** — gate behind your
 ### Follow-set restrictions (a common gotcha)
 
 After certain fragments, only specific tokens may legally follow in the matcher:
-- `expr`, `stmt` → only `=>`, `,`, or `;`.
+- `expr`, `expr_2021`, `stmt` → only `=>`, `,`, or `;`.
 - `ty`, `path` → `=>`, `,`, `=`, `|`, `;`, `:`, `>`, `>>`, `[`, `{`, `as`, `where`, or a `block` fragment.
-- `pat`, `pat_param` → `=>`, `,`, `=`, `if`, `in` (and `|` for `pat_param`).
+- `pat` → `=>`, `,`, `=`, `if`, `in`.
+- `pat_param` → `=>`, `,`, `=`, `if`, `in`, or `|` (because `pat_param` does not consume top-level `|`).
 - `vis` → any of `,`, an identifier, a type, or another fragment except `pat`.
 - `tt`, `ident`, `lifetime`, `literal`, `meta`, `block`, `item` → may be followed by **anything**.
 
@@ -100,12 +102,15 @@ Refer to items from the defining crate with `$crate::path::to::Item` so the macr
 - **Internal rules** — hide helper arms behind a leading marker token (`@` by convention, e.g. `(@accum $($x:tt)*) => {...}`) so callers don't trigger them. Keep one public entry rule that dispatches to `@`-prefixed internal rules; faster and clearer than separate helper macros.
 - **Counting** — `${count(...)}` where available; otherwise the classic `<[()]>::len(&[$(replace_expr!($x ())),*])` (map each item to `()`, take the slice length) avoids deep recursion. For a const, `[(); N]` array tricks.
 - **Push-down accumulation / callbacks** — build output in an accumulator passed through recursive calls, or pass another macro name in to invoke on the result (`callback!(some_macro!(args))`).
+- **Conditional compilation** — prefer std `cfg_select!` (Rust 1.95+) over the third-party `cfg-if` macro crate.
+- **No trailing semicolons in expression expansions** — since Rust 1.99, `semicolon_in_expressions_from_non_local_macros` warns downstream callers when an external macro emits a trailing `;` in expression position. Also note: Rust 1.100 made `let-else` respect `expr` metavariable grouping, Rust 1.99 warns on invalid `#[doc]` on macro invocations and forbids `#[repr(simd)]` on macro invocations, and Rust 1.101 keeps tool attributes working under `#![no_implicit_prelude]`.
 
 ## Debugging
 
 - **`cargo expand`** (the `cargo-expand` plugin) — see fully expanded source. Underlying: `cargo rustc -- -Zunpretty=expanded` (nightly).
 - **`trace_macros!(true)` / `trace_macros!(false)`** (nightly feature) — dump each macro invocation as it expands.
 - **`log_syntax!(...)`** (nightly) — print the tokens passed to it, for targeted inspection inside a rule.
+- **`-Zmacro-stats`** (nightly) — measure macro expansion token counts and compile-time bloat.
 - `stringify!($($tt)*)` inside a rule to inspect what was captured at runtime.
 
 ## Declarative macros 2.0 (`macro`, unstable)
@@ -123,7 +128,7 @@ Live in a dedicated crate (`Cargo.toml`: `[lib] proc-macro = true`). Three kinds
 [lib]
 proc-macro = true
 [dependencies]
-syn = { version = "2", features = ["full"] }
+syn = "2" # default features are fastest for #[derive]; add features = ["full"] only when parsing arbitrary items/exprs
 quote = "1"
 proc-macro2 = "1"
 ```
@@ -175,17 +180,17 @@ pub fn derive_my_trait(input: TokenStream) -> TokenStream {
 ```
 - `quote!` interpolates a local with `#var` and repeats over a `ToTokens` iterator with `#( #items )*` (with optional separators), mirroring `macro_rules!` repetition.
 - `syn` parses standard Rust nodes (need the `full` feature for arbitrary items); `DeriveInput` for derives; implement `syn::parse::Parse` for custom non-Rust DSL syntax.
-- Everything carries **spans** — keep input spans on generated tokens so error messages and IDE diagnostics point at the user's code. Generated identifiers default to `Span::call_site()` (unhygienic — can capture/collide with call-site names); use `Span::mixed_site()` for hygienic helper bindings, e.g. `syn::Ident::new("tmp", Span::mixed_site())`.
+- Everything carries **spans** — keep input spans on generated tokens (use `quote_spanned!` when pinning spans) so error messages and IDE diagnostics point at the user's code. Generated identifiers default to `Span::call_site()` (unhygienic — can capture/collide with call-site names); use `Span::mixed_site()` for hygienic helper bindings, e.g. `syn::Ident::new("tmp", Span::mixed_site())`.
 
-### Error reporting
+### Error reporting & testing
 
-Emit a real compiler error instead of `panic!`:
+Emit a real compiler error instead of `panic!`; combine multiple diagnostics with `err.combine(other)` so users see all errors in one build:
 ```rust
 return syn::Error::new_spanned(&field, "unsupported field type")
     .to_compile_error()
     .into();
 ```
-This points the diagnostic at `field`'s span. `panic!` aborts the whole compilation with a generic message — avoid it.
+This points the diagnostic at `field`'s span. `panic!` aborts the whole compilation with a generic message — avoid it. Test compile-fail diagnostics and span placement with **`trybuild`** in integration tests.
 
 ## When to use which
 

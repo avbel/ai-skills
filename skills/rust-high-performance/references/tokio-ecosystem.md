@@ -2,7 +2,7 @@
 
 Performance rules for the common async/service stack. Runtime basics (flavors, `spawn_blocking` vs rayon, mutex choice) are shared with the `tokio-rust` and `rust-async-conventions` skills; this file keeps the performance-specific detail and numbers.
 
-Crate versions (crates.io, 2026-11-08): tokio 1.54, tokio-util 0.7, tokio-metrics 0.5, console-subscriber 0.5, bytes 1.12, serde 1.0, serde_json 1.0, futures 0.3, hyper 1.12, hyper-util 0.1, axum 0.8, reqwest 0.13, tracing 0.1, tracing-subscriber 0.3, tracing-appender 0.2, rayon 1.12, moka 0.12, quick_cache 0.7, simd-json 0.19, sonic-rs 0.5, postcard 1.1, rkyv 0.8, bitcode 0.6, wincode 0.6, mimalloc 0.1.
+Crate versions (crates.io, 2026-12-17): tokio 1.54.2, tokio-util 0.7, tokio-metrics 0.5, console-subscriber 0.5, bytes 1.12, serde 1.0, serde_json 1.0, futures 0.3, hyper 1.12, hyper-util 0.1, axum 0.8, reqwest 0.13, tracing 0.1, tracing-subscriber 0.3, tracing-appender 0.2, rayon 1.12, moka 0.12, quick_cache 0.7, simd-json 0.19, sonic-rs 0.5, postcard 1.1, rkyv 0.8, bitcode 0.6, wincode 0.6, mimalloc 0.1.
 
 ## 1. Tokio runtime
 
@@ -150,7 +150,7 @@ Source: https://docs.rs/tokio/latest/tokio/task/struct.JoinSet.html
 
 ### 1.10 Large futures
 
-**Rule**: a future's size is everything held across `.await`; big futures are memcpy'd on every move and can overflow worker stacks. Since tokio 1.41 `tokio::spawn` auto-boxes futures over 2 KiB in debug and 16 KiB in release (before that, release never boxed). Auto-boxing covers only the hand-off into the runtime: the future is still built on the caller's stack, and a big child inflates its parent through `.await`, so `Box::pin` large futures at the await site. Enable Clippy `large_futures` (pedantic, `future-size-threshold` 16 KiB); tokio's spawn spans carry `size.bytes`/`original_size.bytes` and tokio-console warns on auto-boxed tasks.
+**Rule**: a future's size is everything held across `.await`; big futures are memcpy'd on every move and can overflow worker stacks. Since tokio 1.41 `tokio::spawn` auto-boxes futures over 2 KiB in debug and 16 KiB in release (before that, release never boxed). Auto-boxing covers only the hand-off into the runtime: the future is still built on the caller's stack, and a big child inflates its parent through `.await`, so `Box::pin` large futures at the await site. Enable Clippy `large_futures` (pedantic, `future-size-threshold` 16 KiB; updated Dec 2026 to also catch macro-generated awaits); tokio's spawn spans carry `size.bytes`/`original_size.bytes` and tokio-console warns on auto-boxed tasks.
 **Detect**: `[0u8; 64 * 1024]` or large structs as locals spanning an await; deep `async fn` chains; worker stack overflow.
 
 ```rust

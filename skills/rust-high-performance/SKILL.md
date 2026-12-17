@@ -5,7 +5,7 @@ description: Write and audit the fastest Rust — measure-first profiling, relea
 
 # High-Performance Rust
 
-Current stable at the time of writing: Rust 1.99.1 (released 2026-10-15; checked 2026-11-08); 1.100 ships 2026-11-12. Techniques from *The Rust Performance Book*, std docs, the Rust Reference, release notes and 2026 ecosystem surveys. Most are build-config or local rewrites; all are hints to a compiler that already does well, so measure each one.
+Current stable at the time of writing: Rust 1.100.1 (released 2026-11-27; 1.100.0 shipped 2026-11-12; checked 2026-12-17); 1.101.0 ships 2026-12-24. Techniques from *The Rust Performance Book*, std docs, the Rust Reference, release notes and 2026 ecosystem surveys. Most are build-config or local rewrites; all are hints to a compiler that already does well, so measure each one.
 
 Reference files (read one when a checklist row points at it):
 
@@ -44,7 +44,7 @@ panic = "abort"     # NOT free: any panic aborts the process (see below)
 
 - **`target-cpu`**: `RUSTFLAGS="-C target-cpu=native"` unlocks AVX2/AVX-512/NEON for the auto-vectorizer. A `native` binary dies with "illegal instruction" on an older CPU, the top gotcha when sharing binaries or building in CI. Pin a level (`x86-64-v3` = AVX2+FMA) for distributed artifacts or use runtime dispatch (checklist group 4). Benchmark `x86-64-v3` against `v4`/native: AVX-512 can be slower (downclocking on pre-Ice-Lake Intel, gather/scatter codegen).
 - **`panic = "abort"`**: removes unwinding (smaller code, more leaf fns, so more auto-inlining), but a panic in any tokio task, axum handler or rayon job kills the whole process; `catch_unwind`, `JoinError::is_panic` and tower `CatchPanic` stop working and `Drop` cleanup is skipped. Only for binaries that already treat every panic as fatal.
-- **PGO**: `cargo-pgo` — instrument, run representative workloads, rebuild. Worth it for CPU-bound programs (10 %+ reported).
+- **PGO**: `cargo-pgo` (instrumented PGO — instrument, run representative workloads, rebuild) or `-Cprofile-sample-use` (stable 1.100, sample-profile PGO from `perf`/hardware profiles without instrumentation). Worth it for CPU-bound programs (10 %+ reported).
 - **Release vs dev**: evaluate inlining and vectorization only in release with `incremental = false`; incremental builds disable cross-crate inlining inference.
 
 **Recipes**: max speed → `codegen-units = 1`, `lto = "fat"`, alternative allocator, `panic = "abort"` (if panics are fatal anyway), `target-cpu` or dispatch. Min size → `opt-level = "z"` (or `"s"`; both `s` and `z` disable LLVM's loop and SLP vectorizers, so size profiles give up auto-SIMD), `strip = "symbols"`; inspect with `cargo bloat`/`twiggy`.
@@ -91,7 +91,7 @@ static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 | `Vec::new()`, `String::new()`, `format!` inside a loop body or per-call fn | Hoist the buffer, `clear()` per iteration; return through `&mut Vec<T>`; `clone_from` onto an existing allocation |
 | `format!`/`to_string()` in a loop; `s.push_str(&format!(..))` | `use std::fmt::Write; write!(buf, ..)` into one reused `String` (*measured*: 100 allocs → 1); `itoa` or std `format_into` (1.98) for integers |
 | `BufRead::lines()` in a hot loop | One `String` + `read_line` + `clear()`; or `read_until`/`split` over bytes |
-| `Vec<T>` holding data of a fixed, known length | `[T; N]`; hard upper bound → `arrayvec::ArrayVec`/`heapless::Vec`; usually small → `smallvec::SmallVec` 1.x (2.0 is beta) |
+| `Vec<T>` holding data of a fixed, known length | `[T; N]`; hard upper bound → `arrayvec::ArrayVec`/`heapless::Vec`; usually small → `smallvec::SmallVec` 1.x (2.0 is RC) |
 | `String`/`Vec<T>` field that is never grown after construction | `Box<str>` / `Box<[T]>` (24 → 16 B); widely cloned read-only → `Arc<str>` (*measured* struct: 80 → 56 B) |
 | Many short strings (ids, tags, keys) | `compact_str` (0.10), `smol_str` (0.3); repeating strings → intern (`lasso` 0.7, 4-byte key) |
 | `"literal".to_string()` in some branches, `format!` in others | `Cow<'static, str>` (same 24 B as `String`) |
@@ -191,8 +191,10 @@ Preference ladder: owned by one thread → per-thread accumulate + merge → mes
 | `f32/f64::algebraic_{add,sub,mul,div,rem}` | 1.98 | vectorizable float reductions |
 | `<int>::format_into` + `fmt::NumBuffer` | 1.98 | allocation-free integer formatting close to `itoa` |
 | LLVM 23 | 1.99 | newer vectorizer; re-benchmark after upgrading |
+| Core `Allocator` (`Vec`/`Box` `*_in`), `-Cprofile-sample-use`, `Vec::from_fn`, `UnsafeCell::as_{ref,mut}_unchecked` | 1.100 | per-collection custom allocators, sample-profile PGO, allocation-efficient `Vec` construction |
+| `#[inline]` on `async fn` poll, `SyncView`, `{Rc,Arc}::is_unique`, `slice::split_once`, `funnel_shl`/`funnel_shr` | 1.101 (2026-12-24) | async hot-path inlining, zero-cost `Sync` wrapper without a `Mutex`, branchless bit shifts |
 
-Coming in 1.100 (2026-11-12): the `Allocator` trait; check the 1.100 release notes for which `Vec`/`Box` `*_in` constructors are stable before relying on it. Nightly only: `std::simd`, `hint::likely`/`unlikely`, explicit tail calls (`become`), the parallel front-end (`-Z threads`). Full tables and sources: `references/new-rust-features.md`.
+Nightly only: `std::simd`, `hint::likely`/`unlikely`, explicit tail calls (`become`), MIR move elimination (landing Dec 2026). The parallel front-end is enabled by default on nightly since `nightly-2026-11-14` (`-Zunstable-options --jobs-frontend=N`), and the next-gen trait solver (`-Znext-solver=globally`) stabilized on master in Dec 2026 for 1.102. Full tables and sources: `references/new-rust-features.md`.
 
 ## Tokio and ecosystem
 
@@ -234,7 +236,7 @@ fn dump(lines: &[String]) -> std::io::Result<()> {
 ## Reducing compile times
 
 - **Linker**: `lld` is the default on `x86_64-unknown-linux-gnu` since Rust 1.90 (ripgrep: incremental link 7x faster, ~40 % less incremental time); no configuration needed there. `mold` remains an optional Linux alternative via `.cargo/config.toml` `rustflags = ["-C", "link-arg=-fuse-ld=mold"]`. On macOS use the default linker or `lld`.
-- **Cranelift back-end** (`-Zcodegen-backend=cranelift`, nightly) for faster debug builds; **parallel front-end** (`-Z threads=N`, nightly).
+- **Cranelift back-end** (`-Zcodegen-backend=cranelift`, nightly) for faster debug builds; **parallel front-end** (on by default on nightly since `nightly-2026-11-14` with 2 threads; tune via `-Zunstable-options --jobs-frontend=N`, benchmarked up to -44 % `cargo check` at 8 threads).
 - `[profile.dev] debug = "line-tables-only"`; Cargo `build.build-dir` (1.91) on a fast disk; `build.warnings` (1.97) instead of `RUSTFLAGS=-Dwarnings` (keeps the cache valid); Cargo disables incremental under `CI` since 1.99.
 - Split heavy crates; find slow ones with `cargo build --timings` and `cargo bloat`.
 
