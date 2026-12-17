@@ -10,8 +10,7 @@ Use these conventions for Rust request/response services built with `tower-rs/to
 ## Source Baseline
 
 - Prefer released docs from `docs.rs/tower`, crates.io, and the matching GitHub release over examples from old blog posts or older crate snippets.
-- Current docs.rs baseline checked for this skill: `tower 0.5.3`.
-- Current GitHub release baseline checked for this skill: `tower 0.5.3`.
+- Current docs.rs/GitHub baseline checked for this skill (Dec 2026): `tower 0.5.3` (MSRV `1.64.0`); companion `tower-http 0.7.1`.
 - Tower is protocol-agnostic middleware for request/response systems. It fits HTTP, gRPC, RPC, and queue-style request handling.
 - Tower is usually the wrong core abstraction for protocols that are entirely stream based and do not naturally expose discrete requests and responses.
 - `tower` itself is not `no_std`; `tower-layer` and `tower-service` are `no_std`.
@@ -213,7 +212,7 @@ where
 
 ## Framework Integration
 
-- Axum middleware and routers are Tower services. Ensure middleware errors become HTTP responses; axum handlers normally want infallible services at the router boundary.
+- Axum middleware and routers are Tower services. Ensure middleware errors become HTTP responses; axum handlers normally want infallible services at the router boundary. Pair with `tower-http 0.7` for HTTP-specific layers (`TraceLayer`, `CorsLayer`, `CsrfLayer`, `RequestBodyDeadlineLayer`/`ResponseBodyDeadlineLayer`, `OnEarlyDropLayer`).
 - Tonic clients and servers are Tower-based. Map middleware failures to `tonic::Status` before they cross a gRPC API boundary.
 - Hyper integrations should respect body types, connection lifetime, and backpressure. Do not hide body streaming behind a request/response helper that buffers the entire body unless that is intentional.
 - For custom protocols, define a request and response type that preserves cancellation, deadlines, metadata, and tracing context.

@@ -10,8 +10,9 @@ Use these conventions for instrumenting Rust applications with [`tokio-rs/tracin
 ## Source Baseline
 
 - Prefer released docs from `docs.rs/tracing`, crates.io, and the matching GitHub release.
-- Current stable: `tracing 0.1.41`, `tracing-subscriber 0.3.19`, `tracing-core 0.1.34`.
-- MSRV: Rust 1.65+.
+- Current stable (checked Dec 2026): `tracing 0.1.45`, `tracing-subscriber 0.3.24`, `tracing-core 0.1.37`, `tracing-appender 0.2.6`, `console-subscriber 0.5.0`.
+- MSRV: Rust **1.71+** (bumped across `tracing`, `tracing-subscriber`, and `tracing-core` in Dec 2026).
+- Recent Dec 2026 highlights: `tracing-subscriber 0.3.24` records error source chains in JSON fields and skips `RwLock` in `EnvFilter` when no dynamic directives exist; `tracing 0.1.45` recommends configuring clippy's `await-holding-invalid-types` lint to catch `span.enter()` guards held across `.await`; `tracing-appender 0.2.6` documents that rolling appender constructors can panic (use `RollingFileAppender::builder()` for fallible setup and latest-symlink support).
 
 ## Cargo.toml
 
@@ -23,7 +24,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 
 # Optional: for tokio-console debugging
-console-subscriber = "0.4"
+console-subscriber = "0.5"
 
 # Optional: JSON layer for structured logging
 # Already covered by tracing-subscriber's "json" feature
@@ -156,7 +157,8 @@ use tracing_subscriber;
 
 fn main() {
     tracing_subscriber::fmt::init();
-    // Default: writes to stderr, uses RUST_LOG env var, pretty format
+    // Default: writes to stdout, uses RUST_LOG env var (when env-filter enabled), full format.
+    // For CLIs that emit data on stdout, add `.with_writer(std::io::stderr)`.
 }
 ```
 
@@ -206,8 +208,9 @@ fn main() {
 ### Layered Subscriber (Multiple Outputs)
 
 ```rust
-use tracing_subscriber::{fmt, layer, EnvFilter, Registry};
+use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::{fmt, EnvFilter, Registry};
 
 fn main() {
     let fmt_layer = fmt::layer()
@@ -246,9 +249,9 @@ info!(user = ?user);       // ? = Debug formatting
 info!(user = %user, id = id);  // mixed
 ```
 
-- `%` — calls `.fmt()` (Display). Good for strings, numbers.
-- `?` — calls `.fmt()` (Debug). Good for structs, enums, complex types.
-- No sigil — defaults to Display for numbers, Debug otherwise.
+- `%` — calls `Display` formatting. Good for strings, IDs, and human-readable types.
+- `?` — calls `Debug` formatting. Good for structs, enums, and error chains (`anyhow`/`eyre`).
+- No sigil — requires the type to implement `tracing::Value` (primitives, `&str`, `String`, `bool`, `&dyn Error`, etc.); arbitrary structs must use `?` or `%`.
 
 ## Error Logging
 
@@ -292,16 +295,17 @@ async fn process_queue(queue: &Queue) -> Result<(), Error> {
 ```rust
 // In Cargo.toml:
 // tracing = { version = "0.1", features = ["release_max_level_info"] }
-// console-subscriber = "0.4"
+// console-subscriber = "0.5"
 
- fn main() {
-     console_subscriber::init();
-     // ... tokio runtime starts
- }
+fn main() {
+    console_subscriber::init();
+    // ... tokio runtime starts
+}
 ```
 
 - Enable `tracing`'s `release_max_level_info` feature in production to avoid overhead.
-- tokio-console requires `tokio` with `tracing` feature.
+- tokio-console requires `tokio` with `tracing` feature and `RUSTFLAGS="--cfg tokio_unstable"`.
+- For OpenTelemetry export, pair with `tracing-opentelemetry 0.34` and `opentelemetry-appender-tracing 0.33` (see `opentelemetry-rust`).
 
 ## RUST_LOG Environment Variable
 
@@ -345,7 +349,7 @@ async fn test_authenticated_request() {
 
 ## What NOT to Do
 
-- **Do not** use `span.enter()` across `.await` points — use `.instrument()` instead.
+- **Do not** use `span.enter()` across `.await` points — use `.instrument()` instead (and configure clippy's `await-holding-invalid-types` for `tracing::span::Entered` / `EnteredSpan` in `clippy.toml` to catch mistakes at compile time).
 - **Do not** stringify errors in log calls (`error!("failed: {}", e)`) — use structured fields (`error!(error = ?e, "failed")`).
 - **Do not** set `RUST_LOG=trace` in production without `release_max_level_*` features.
 - **Do not** create spans with high-cardinality fields in hot loops (each unique field value creates a new span identity).

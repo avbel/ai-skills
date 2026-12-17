@@ -10,7 +10,7 @@ Use these conventions for Rust CLIs built with `clap-rs/clap`.
 ## Source Baseline
 
 - Prefer released docs from `docs.rs/clap`, crates.io, and the matching GitHub release over older snippets.
-- Current docs.rs baseline checked for this skill: `clap 4.6.1`.
+- Current docs.rs baseline checked for this skill (Dec 2026): `clap 4.6.10`, `clap_complete 4.6.12`, MSRV `1.85`.
 - Clap builds polished command-line parsers declaratively with derive or procedurally with the builder API.
 - Prefer derive for static application CLIs. Use builder API when arguments are generated dynamically, when augmenting another parser, or when the CLI shape cannot be represented cleanly with derive.
 
@@ -174,6 +174,8 @@ struct Cli {
 - `Option<Command>` makes the subcommand optional.
 - `subcommand_required = true` and `arg_required_else_help = true` make operational tools friendlier.
 - Use `propagate_version = true` when subcommands should also respond to `--version`.
+- For large CLIs with many subcommands, use `#[command(defer = true)]` (`clap 4.6.7+`) to lazily initialize subcommand definitions and cut startup/help overhead.
+- Use `clap_complete` (`4.6.x`) to generate shell completions from `Cli::command()` (build script or hidden `completions` subcommand).
 - Keep subcommand structs small; delegate business logic to normal functions or services after parsing.
 
 ## Builder API

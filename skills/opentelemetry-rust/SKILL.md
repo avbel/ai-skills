@@ -10,52 +10,54 @@ Use these conventions for Rust services instrumented with `open-telemetry/opente
 ## Source Baseline
 
 - Prefer released docs from `docs.rs`, crates.io, and the matching GitHub release over older examples.
-- Current core crate baseline checked for this skill: `opentelemetry 0.32.0`, `opentelemetry_sdk 0.32.0`, `opentelemetry-otlp 0.32.0`.
-- Current companion crate lag checked for this skill: `opentelemetry-stdout 0.31.0`, `opentelemetry-appender-tracing 0.31.1`. Do not mix those `0.31` companion crates with a `0.32` SDK unless their compatibility has been verified in the target project.
-- Current MSRV on the 0.32 crate pages is `1.75.0`.
+- Current crate baseline checked for this skill (Dec 2026): **`0.33.1`** across the full core and companion family — `opentelemetry 0.33.1`, `opentelemetry_sdk 0.33.1`, `opentelemetry-otlp 0.33.1`, `opentelemetry-semantic-conventions 0.33.1`, `opentelemetry-appender-tracing 0.33.1`, `opentelemetry-stdout 0.33.2`, and `tracing-opentelemetry 0.34.0`.
+- **Stability status (`0.33.1`):** Logs and Metrics API, SDK, **and OTLP exporters** are **stable**. Distributed Tracing API/SDK/OTLP exporter remain pre-stable.
+- Current MSRV on the `0.33` crate pages is `1.75.0`.
 - OpenTelemetry creates, manages, and exports telemetry. It is not a storage or visualization backend.
 - Library crates should normally depend on `opentelemetry` only. Applications add `opentelemetry_sdk` and exporter crates.
+- With `default-features = false`, `opentelemetry_sdk 0.33` depends only on `opentelemetry` (minimal SDK build).
 - The `opentelemetry` crate is the API/facade and includes no-op behavior until an SDK provider is installed.
 - The SDK builds providers and processors; exporters such as `opentelemetry-otlp` or `opentelemetry-stdout` send telemetry somewhere.
 
 ## Cargo
 
-When using only core/SDK/OTLP, prefer the current `0.32` family:
+Keep the `0.33` crate family version-aligned across core, SDK, and exporters:
 
 ```toml
 [dependencies]
-opentelemetry = { version = "0.32", features = ["trace", "metrics"] }
-opentelemetry_sdk = { version = "0.32", features = ["trace", "metrics"] }
+opentelemetry = { version = "0.33", features = ["trace", "metrics"] }
+opentelemetry_sdk = { version = "0.33", features = ["trace", "metrics"] }
 ```
 
-For stdout local verification, align the crate family with the latest released stdout crate unless a newer compatible stdout release exists:
+For stdout local verification:
 
 ```toml
 [dependencies]
-opentelemetry = { version = "0.31", features = ["trace", "metrics"] }
-opentelemetry_sdk = { version = "0.31", features = ["trace", "metrics"] }
-opentelemetry-stdout = { version = "0.31", features = ["trace", "metrics"] }
+opentelemetry = { version = "0.33", features = ["trace", "metrics"] }
+opentelemetry_sdk = { version = "0.33", features = ["trace", "metrics"] }
+opentelemetry-stdout = { version = "0.33", features = ["trace", "metrics"] }
 ```
 
 For production OTLP over HTTP/protobuf:
 
 ```toml
 [dependencies]
-opentelemetry = { version = "0.32", features = ["trace", "metrics", "logs"] }
-opentelemetry_sdk = { version = "0.32", features = ["trace", "metrics", "logs"] }
-opentelemetry-otlp = { version = "0.32", features = ["trace", "metrics", "logs", "http-proto", "reqwest-blocking-client"] }
-opentelemetry-semantic-conventions = "0.32"
+opentelemetry = { version = "0.33", features = ["trace", "metrics", "logs"] }
+opentelemetry_sdk = { version = "0.33", features = ["trace", "metrics", "logs"] }
+opentelemetry-otlp = { version = "0.33", features = ["trace", "metrics", "logs", "http-proto", "reqwest-blocking-client"] }
+opentelemetry-semantic-conventions = "0.33"
 ```
 
 Common companion crates:
 
-- `opentelemetry-stdout`: local verification exporter for traces, metrics, and logs. Check version alignment first; latest checked release was `0.31.0`.
-- `opentelemetry-otlp`: OTLP exporter for production collectors/backends.
-- `opentelemetry-prometheus`: Prometheus metrics exporter.
-- `opentelemetry-http`: helpers for HTTP propagation.
-- `opentelemetry-semantic-conventions`: standardized attribute and resource names.
-- `opentelemetry-appender-tracing`: bridge `tracing` events into OpenTelemetry logs. Check version alignment first; latest checked release was `0.31.1`.
-- `tracing-opentelemetry`: common bridge from `tracing` spans to OpenTelemetry traces.
+- `opentelemetry-stdout` (`0.33.2`): local verification exporter for traces, metrics, and logs.
+- `opentelemetry-otlp` (`0.33.1`): OTLP exporter for production collectors/backends.
+- `opentelemetry-prometheus`: Prometheus metrics exporter (`0.33` enables scope labels by default via `scope_info_enabled`).
+- `opentelemetry-http`: helpers for HTTP propagation (`HttpClient::send_bytes`; `send` and `reqwest-rustls-webpki-roots` removed in `0.33`).
+- `opentelemetry-propagator-b3` (`0.33`): B3 trace propagation (replaces `opentelemetry-zipkin`'s B3 propagator; `opentelemetry-jaeger-propagator` was removed in `0.33`).
+- `opentelemetry-semantic-conventions` (`0.33.1`): standardized attribute and resource names.
+- `opentelemetry-appender-tracing` (`0.33.1`): bridge `tracing` events into OpenTelemetry logs.
+- `tracing-opentelemetry` (`0.34.0`): bridge from `tracing` spans to OpenTelemetry `0.33` traces.
 
 ## Application Setup
 
@@ -125,9 +127,12 @@ fn init_otlp_traces() -> Result<SdkTracerProvider, Box<dyn std::error::Error + S
 ```
 
 - Default OTLP HTTP port is usually `4318`; default OTLP gRPC port is usually `4317`.
+- **Retries enabled by default (`0.33+`):** OTLP/HTTP and OTLP/gRPC retry automatically with exponential backoff + jitter (up to 3 retries / 4 attempts). Use `.with_retry_policy(RetryPolicy::disabled())` or a custom `opentelemetry_otlp::RetryPolicy` to adjust; remove old `experimental-grpc-retry` / `experimental-http-retry` features.
+- **Schemeless endpoints & `OTEL_EXPORTER_OTLP_INSECURE` (`0.33+`):** schemeless endpoints (e.g. `collector:4317`) default to `https://`; set `OTEL_EXPORTER_OTLP_INSECURE=true` (or signal-specific variants) for plaintext. Invalid endpoint env vars now fail at build time instead of silently falling back to localhost.
 - Use signal-specific endpoints when configuring exporters directly: `/v1/traces`, `/v1/metrics`, `/v1/logs`.
 - Keep endpoints, headers, timeouts, compression, and sampling policy in config or environment variables.
-- For gRPC OTLP, use the `grpc-tonic` feature and `.with_tonic()`.
+- For TLS on HTTP, use `reqwest-rustls` (`reqwest-rustls-webpki-roots` was removed in `0.33`). For gRPC OTLP, use `grpc-tonic` + `.with_tonic()` (plus `tls-ring` or `tls-aws-lc` when needed).
+- OTLP/HTTP request bodies are capped at 64 MiB by default (`WithHttpConfig::with_max_request_body_size` to adjust).
 - Do not point every service directly at a vendor unless the deployment intentionally skips the Collector.
 
 ## Resources
@@ -204,12 +209,12 @@ fn record_checkout() {
 
 - Use counters for monotonic counts, up-down counters for values that rise and fall, histograms for durations/sizes, and observable instruments for values read during collection.
 - Use units consistently: seconds, milliseconds, bytes, items.
-- Do not create instruments per request. Build them once and reuse them.
-- For observable gauges/counters/up-down counters, keep the handle returned by `.build()` alive for the process lifetime. Dropping observable handles can unregister instruments and has caused SDK pipeline memory growth in real services. Bind handles to `_name`, not bare `_`, and drop them after provider shutdown. The `otel-observable-handles-rust` skill covers this keep-alive pattern in depth.
+- Do not create instruments per request. Build them once and reuse them (for hot sync instruments with fixed attributes, `0.33` also offers experimental bound instruments behind `experimental_metrics_bound_instruments`).
+- Register observable gauges/counters/up-down counters **once at startup**, never inside loops, callbacks, or request handlers (repeated `.with_callback(...).build()` calls permanently append callbacks to the SDK pipeline until provider drop). Keep the returned handles bound to `_name` until after provider shutdown for startup-only discipline and forward-compatibility; see `otel-observable-handles-rust`.
 
 ## Logs
 
-OpenTelemetry Rust logs are active, but bridge crates can lag core crate versions. Check exact crate compatibility before wiring logs into a production pipeline.
+OpenTelemetry Rust Logs API, SDK, and OTLP log exporter are stable as of `0.33.1`, and `opentelemetry-appender-tracing 0.33.1` aligns with the core `0.33` crates.
 
 - For `tracing` applications, use `opentelemetry-appender-tracing` to bridge events into OpenTelemetry logs when versions align.
 - Keep a normal `tracing_subscriber::fmt` or existing logging layer for local diagnostics unless the service has a reason to export only OTel logs.

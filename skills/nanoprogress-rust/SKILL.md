@@ -5,7 +5,7 @@ description: nanoprogress terminal progress bar conventions — builder API, tic
 
 # nanoprogress (Rust Progress Bars)
 
-Apply these conventions when using `nanoprogress` in Rust CLI applications.
+Apply these conventions when using [`nanoprogress`](https://github.com/anthonysgro/nanoprogress) in Rust CLI applications. Current crates.io baseline (checked Dec 2026): `nanoprogress 0.1.1`.
 
 ## Package Fit
 
@@ -15,6 +15,13 @@ Apply these conventions when using `nanoprogress` in Rust CLI applications.
 - `nanoprogress` is currently a small standard-library-only crate; do not add terminal/color dependencies around it unless the product requirement exceeds what it provides.
 
 ## Dependency
+
+```toml
+[dependencies]
+nanoprogress = "0.1"
+```
+
+Or via Cargo:
 
 ```bash
 cargo add nanoprogress

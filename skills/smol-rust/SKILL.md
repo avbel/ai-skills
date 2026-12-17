@@ -5,7 +5,7 @@ description: smol async runtime conventions for Rust — block_on, global spawn,
 
 # smol
 
-smol is a **small, fast, modular** async runtime for Rust. The `smol` crate is a thin facade that re-exports a family of independent [smol-rs] crates (`async-executor`, `async-io`, `async-channel`, `async-lock`, `async-net`, `async-fs`, `async-process`, `blocking`, `futures-lite`). The reactor (`async-io`, built on `polling`) wraps epoll / kqueue / event ports / IOCP. Apply these conventions when building async Rust on smol. Current: smol 2.0.2, dual MIT/Apache-2.0. Upstream README/Cargo.toml now set MSRV to **Rust 1.85** (crates.io metadata for the already-published 2.0.2 still reports 1.63), so target Rust 1.85+.
+smol is a **small, fast, modular** async runtime for Rust. The `smol` crate is a thin facade that re-exports a family of independent [smol-rs] crates (`async-executor`, `async-io`, `async-channel`, `async-lock`, `async-net`, `async-fs`, `async-process`, `blocking`, `futures-lite`). The reactor (`async-io`, built on `polling`) wraps epoll / kqueue / event ports / IOCP. Apply these conventions when building async Rust on smol. Checked Dec 2026: `smol 2.0.2` (dual MIT/Apache-2.0), with updated subcrates `async-executor 1.14`, `async-io 2.6`, `async-net 2.0`, `async-fs 2.3`, `async-process 2.6`, `async-channel 2.5`, `async-lock 3.5`, `blocking 1.7`, `futures-lite 2.7`, `async-compat 0.2.7`. Target **Rust 1.85+** (current MSRV across upstream README and late-2026 subcrate releases `async-fs`, `async-process`, `async-lock`, `async-compat`).
 
 ## Core API (what `smol::` gives you)
 

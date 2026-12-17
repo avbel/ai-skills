@@ -5,13 +5,13 @@ description: "Use when building or modifying Rust gRPC services with tonic: prot
 
 # Tonic Rust
 
-Use these conventions for Rust gRPC clients and servers built with `hyperium/tonic`.
+Use these conventions for Rust gRPC clients and servers built with `grpc/grpc-rust` (`tonic`, formerly `hyperium/tonic`).
 
 ## Source Baseline
 
-- Prefer released docs from `docs.rs/tonic`, crates.io, and the matching release branch.
-- Treat GitHub `master` carefully: tonic notes that `master` is preparing breaking changes. For released code, check the `v0.14.x` branch.
-- Current docs.rs baseline checked for this skill: `tonic 0.14.6`, `tonic-prost-build 0.14.6`, MSRV `1.88`.
+- Prefer released docs from `docs.rs/tonic`, crates.io, and the matching release branch on `https://github.com/grpc/grpc-rust`.
+- Treat GitHub `master` carefully: tonic notes that `master` may prepare breaking changes. For released code, check the `v0.14.x` release line.
+- Current docs.rs/crates.io baseline checked for this skill (Dec 2026): `tonic 0.14.11`, `tonic-prost 0.14.11`, `tonic-prost-build 0.14.11`, `tonic-health 0.14.11`, `tonic-reflection 0.14.11`, `prost 0.14.6`, MSRV `1.88`.
 - Tonic is gRPC over HTTP/2 built on Tokio, Hyper, Tower, and Prost.
 - For protobuf compilation through Prost, use `tonic-prost-build`; `tonic-build` now points users to `tonic-prost-build` for `.proto` compilation.
 
@@ -255,6 +255,7 @@ fn auth_interceptor(
 ## TLS, Compression, and Limits
 
 - Enable TLS with `tls-ring` or `tls-aws-lc`; add root features for clients that need system/webpki roots.
+- **Crypto provider behavior (`0.14.11+`):** starting a TLS server no longer installs a process-wide default rustls `CryptoProvider` as a side effect. Tonic uses an already-installed global default if present, otherwise the provider selected by `tls-ring` or `tls-aws-lc`. If other rustls code in your binary needs a global default, install it explicitly at startup (`rustls::crypto::aws_lc_rs::default_provider().install_default()`).
 - For mTLS, configure client identity and server/client certificate authorities through tonic transport TLS config.
 - Use compression only when both client and server are configured for the same algorithms.
 - Review message limits for large protobufs. Tonic defaults to a 4 MB decoding limit and effectively unlimited encoding limit; set explicit max encoding/decoding sizes when messages may be large or untrusted.

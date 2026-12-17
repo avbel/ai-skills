@@ -5,12 +5,12 @@ scenario="${1:-basic}"
 
 case "$scenario" in
   basic)
-    cargo='hotpath = "0.16.1"
+    cargo='hotpath = "0.34"
 
 [features]
 hotpath = ["hotpath/hotpath"]
-hotpath-alloc = ["hotpath/hotpath-alloc"]'
-    command="cargo run --features='hotpath,hotpath-alloc'"
+hotpath-alloc = ["hotpath", "hotpath/hotpath-alloc"]'
+    command="cargo run --features='hotpath-alloc'"
     snippet='use std::time::Duration;
 
 #[hotpath::measure]
@@ -31,7 +31,7 @@ fn main() {
     ;;
   tokio)
     cargo='tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
-hotpath = "0.16.1"
+hotpath = "0.34"
 
 [features]
 hotpath-tokio = ["hotpath/hotpath", "hotpath/tokio"]'
@@ -68,7 +68,7 @@ async fn main() {
   data-flow)
     cargo='tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 futures = "0.3"
-hotpath = "0.16.1"
+hotpath = "0.34"
 
 [features]
 hotpath-data-flow = ["hotpath/hotpath", "hotpath/tokio", "hotpath/futures"]'
@@ -97,7 +97,7 @@ async fn main() {
     ;;
   mcp)
     cargo='tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
-hotpath = "0.16.1"
+hotpath = "0.34"
 
 [features]
 hotpath-tokio = ["hotpath/hotpath", "hotpath/tokio"]
@@ -126,17 +126,17 @@ async fn main() {
 // claude mcp add --transport http hotpath http://localhost:6771/mcp'
     ;;
   cpu)
-    cargo='hotpath = "0.16.1"
+    cargo='hotpath = "0.34"
 
 [features]
 hotpath = ["hotpath/hotpath"]
-hotpath-alloc = ["hotpath/hotpath-alloc"]
-hotpath-cpu = ["hotpath/hotpath-cpu"]
+hotpath-alloc = ["hotpath", "hotpath/hotpath-alloc"]
+hotpath-cpu = ["hotpath", "hotpath/hotpath-cpu"]
 
 [profile.profiling]
 inherits = "release"
 debug = true'
-    command="cargo run --features='hotpath,hotpath-alloc,hotpath-cpu' --profile profiling"
+    command="cargo run --features='hotpath-alloc,hotpath-cpu' --profile profiling"
     snippet='struct Worker;
 
 #[hotpath::measure_all]

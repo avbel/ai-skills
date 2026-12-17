@@ -5,9 +5,9 @@ scenario="${1:-stdout-trace}"
 
 case "$scenario" in
   stdout-trace)
-    cargo='opentelemetry = { version = "0.31", features = ["trace"] }
-opentelemetry_sdk = { version = "0.31", features = ["trace"] }
-opentelemetry-stdout = { version = "0.31", features = ["trace"] }'
+    cargo='opentelemetry = { version = "0.33", features = ["trace"] }
+opentelemetry_sdk = { version = "0.33", features = ["trace"] }
+opentelemetry-stdout = { version = "0.33", features = ["trace"] }'
     snippet='use opentelemetry::trace::{Tracer, TracerProvider};
 use opentelemetry_sdk::{trace::SdkTracerProvider, Resource};
 
@@ -36,9 +36,9 @@ fn main() {
 }'
     ;;
   otlp-http)
-    cargo='opentelemetry = { version = "0.32", features = ["trace"] }
-opentelemetry_sdk = { version = "0.32", features = ["trace"] }
-opentelemetry-otlp = { version = "0.32", features = ["trace", "http-proto", "reqwest-blocking-client"] }'
+    cargo='opentelemetry = { version = "0.33", features = ["trace"] }
+opentelemetry_sdk = { version = "0.33", features = ["trace"] }
+opentelemetry-otlp = { version = "0.33", features = ["trace", "http-proto", "reqwest-blocking-client"] }'
     snippet='use std::time::Duration;
 use opentelemetry_otlp::WithExportConfig;
 use opentelemetry_sdk::{trace::SdkTracerProvider, Resource};
@@ -63,9 +63,9 @@ fn init_otlp_traces() -> Result<SdkTracerProvider, Box<dyn std::error::Error + S
 }'
     ;;
   metrics)
-    cargo='opentelemetry = { version = "0.31", features = ["metrics"] }
-opentelemetry_sdk = { version = "0.31", features = ["metrics"] }
-opentelemetry-stdout = { version = "0.31", features = ["metrics"] }'
+    cargo='opentelemetry = { version = "0.33", features = ["metrics"] }
+opentelemetry_sdk = { version = "0.33", features = ["metrics"] }
+opentelemetry-stdout = { version = "0.33", features = ["metrics"] }'
     snippet='use opentelemetry::{global, KeyValue};
 use opentelemetry_sdk::{metrics::SdkMeterProvider, Resource};
 
@@ -92,7 +92,7 @@ fn record_checkout() {
 }'
     ;;
   manual-span)
-    cargo='opentelemetry = { version = "0.32", features = ["trace"] }'
+    cargo='opentelemetry = { version = "0.33", features = ["trace"] }'
     snippet='use opentelemetry::{global, trace::{Span, Tracer}, KeyValue};
 
 fn charge_order(order_id: &str) {
@@ -106,7 +106,7 @@ fn charge_order(order_id: &str) {
 }'
     ;;
   observable)
-    cargo='opentelemetry = { version = "0.32", features = ["metrics"] }'
+    cargo='opentelemetry = { version = "0.33", features = ["metrics"] }'
     snippet='use std::{any::Any, sync::Arc};
 use opentelemetry::metrics::Meter;
 

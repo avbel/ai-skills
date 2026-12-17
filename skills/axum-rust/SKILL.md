@@ -10,6 +10,7 @@ Use these conventions for Rust web services built with `tokio-rs/axum`.
 ## Source Baseline
 
 - Prefer the released API from `docs.rs/axum` and crates.io.
+- Checked Dec 2026: `axum 0.8.9`, `axum-extra 0.12.6` (MSRV `1.80`), `tower 0.5.3`, `tower-http 0.7.1`.
 - Treat the GitHub `main` branch carefully: it can contain breaking changes toward the next major/minor release. For released behavior, use the matching release branch such as `v0.8.x`.
 - Axum is designed for Tokio and hyper; runtime independence is not a goal.
 - Axum is a thin, safe Rust layer on hyper and uses Tower for middleware and services.
@@ -31,7 +32,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tower = "0.5"
 
 # Add specific tower-http features instead of enabling everything.
-tower-http = { version = "0.6", features = ["trace", "cors", "timeout"] }
+tower-http = { version = "0.7", features = ["trace", "cors", "timeout"] }
 ```
 
 - Use `tokio`'s `full` feature only for prototypes or when the repository already standardizes on it.
@@ -63,6 +64,7 @@ async fn root() -> &'static str {
 ## Routing
 
 - Build routes with `Router::new().route(path, get(handler).post(handler))`.
+- Use `{param}` and `{*wildcard}` path syntax (axum 0.8 replaced legacy `:param` / `*wildcard`; `axum-extra 0.12.6` also rejects old syntax in `vpath!`).
 - Use `merge` for peer routers and `nest` for route subtrees.
 - Keep route modules small: expose `pub fn router(state...) -> Router<AppState>` or `pub fn router() -> Router<AppState>` rather than scattering route setup through `main`.
 - Prefer typed path parameters such as `Path<Uuid>` or `Path<(Uuid, String)>`.
@@ -168,7 +170,7 @@ impl IntoResponse for AppError {
 ## Middleware
 
 - Axum does not have a bespoke middleware system; it composes Tower services and layers.
-- Use `tower_http` layers for common production needs: tracing, CORS, compression, timeout, request IDs, and propagated request IDs.
+- Use `tower_http` layers for common production needs: tracing, CORS, compression, timeout, request IDs, and propagated request IDs. In `tower-http 0.7`, also consider `CsrfLayer` (header/origin-based CSRF protection), `RequestBodyDeadlineLayer` / `ResponseBodyDeadlineLayer` (total-transfer deadlines vs per-frame idle timeouts), and `OnEarlyDropLayer` (cancelled request/body detection).
 - Use `tower::ServiceBuilder` when applying multiple layers so order is explicit and easier to reason about.
 - Use `Router::layer` for middleware around already-added routes; use `route_layer` when the middleware should run only after a route matches.
 - Use `middleware::from_fn` for small app-local middleware.

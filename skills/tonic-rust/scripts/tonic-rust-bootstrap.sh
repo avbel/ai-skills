@@ -149,10 +149,11 @@ print(json.dumps({
     },
     "snippet": os.environ["SNIPPET"],
     "reminders": [
-        "Use docs.rs or v0.14.x for released APIs; tonic master may contain breaking changes.",
+        "Use docs.rs or v0.14.x (github.com/grpc/grpc-rust) for released APIs; master may contain breaking changes.",
         "The include_proto! string must match the proto package.",
         "Install protoc or set PROTOC/PROTOC_INCLUDE in hermetic builds.",
-        "Map domain failures to precise tonic::Status codes."
+        "Map domain failures to precise tonic::Status codes.",
+        "In tonic 0.14.11+, TLS servers do not install a global rustls CryptoProvider as a side effect; install one explicitly if other crates need it."
     ]
 }, indent=2))
 PY

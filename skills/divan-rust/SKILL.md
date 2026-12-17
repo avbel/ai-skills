@@ -14,15 +14,16 @@ Primary sources:
 
 ## Setup
 
-- Add Divan as a dev dependency. Current docs show Divan `0.1.21`, requiring Rust `1.80.0` or later:
+- Add Divan as a dev dependency. Current crates.io baseline (checked Dec 2026): `divan 0.1.21`, requiring Rust `1.80.0` or later:
   ```toml
   [dev-dependencies]
-  divan = "0.1.21"
+  divan = "0.1"
 
   [[bench]]
   name = "example"
   harness = false
   ```
+- Reach for `divan` for fast, ergonomic microbenchmarks with inline args/types/consts and allocation counters; pair with `hotpath-rust` when you need full-application timing, Callgrind instruction counts, or async/Tokio profiling.
 - Put benchmark files under `benches/<name>.rs` unless the project already has a separate benchmarking crate.
 - Every Divan bench target needs:
   ```rust

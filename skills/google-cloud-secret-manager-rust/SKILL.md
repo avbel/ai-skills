@@ -14,7 +14,7 @@ Primary sources to refresh when behavior matters:
 - Docs.rs for `google-cloud-secretmanager-v1` and `google-cloud-gax`
 - Google Cloud Secret Manager docs: client libraries, access secret version, best practices, API enablement
 
-As of the 2026-06-08 source check, prefer `google-cloud-secretmanager-v1 = "1.10.0"`. Crates.io lists it as the current stable release, published from the official `googleapis/google-cloud-rust` repository, Apache-2.0 licensed, updated 2026-06-03, with more than 1.3M total downloads and 775K recent downloads. The latest docs.rs pages may lag the newest crates.io release, but the generated client shape is stable: `SecretManagerService::builder().build().await?`, request builders such as `access_secret_version().set_name(...).send().await?`, and payload bytes at `response.payload.unwrap().data`.
+As of the 2026-12-17 source check, prefer `google-cloud-secretmanager-v1 = "2.1"` (`2.1.0`, published 2026-12-15 from the official `googleapis/google-cloud-rust` repository, Apache-2.0 licensed, MSRV `1.93.0`), alongside `google-cloud-gax = "1.16"` and `google-cloud-auth = "1.20"` when needed directly. The generated client shape remains `SecretManagerService::builder().build().await?`, request builders such as `access_secret_version().set_name(...).send().await?`, and payload bytes at `response.payload.unwrap().data`. Note two Dec 2026 (`2.1.0`) behaviors: `builder().build().await` fails earlier when credentials are missing (pass `google_cloud_auth::credentials::anonymous::Builder::new().build()` in credential-free tests), and HTTP clients no longer follow `3xx` redirects automatically.
 
 ## Crate Choice
 
@@ -22,9 +22,11 @@ Use `google-cloud-secretmanager-v1` for new Rust code:
 
 ```toml
 [dependencies]
-google-cloud-secretmanager-v1 = "1.10.0"
+google-cloud-secretmanager-v1 = "2.1"
 tokio = { version = "1", features = ["sync"] }
 ```
+
+TLS crypto provider note: `default-rustls-provider` (`aws-lc-rs`) is enabled by default. If your app standardizes on `ring` or a custom rustls provider, set `default-features = false` and call `rustls::crypto::CryptoProvider::install_default()` at startup. For regional secret backup operations, the crate also exposes `SecretOperationsService` (regional endpoint `secretmanager.{location}.rep.googleapis.com`).
 
 Why this crate:
 
@@ -128,6 +130,7 @@ The generated module's public API surface:
 ```rust
 // src/secret.rs
 pub enum SecretError {
+    ClientInit(Box<dyn std::error::Error + Send + Sync>),
     SecretManager(GcpError),  // google_cloud_secretmanager_v1::Error
     EmptyPayload(String),
     Utf8(FromUtf8Error),
@@ -289,7 +292,7 @@ let mut versions = client
 If you use paginator helpers directly, add a matching `google-cloud-gax` dependency:
 
 ```toml
-google-cloud-gax = "1.11.0"
+google-cloud-gax = "1.16"
 ```
 
 Disable, re-enable, or destroy a version:
@@ -336,7 +339,7 @@ let permissions = client
 ## Local Dev and Tests
 
 - Do not read secret values from env vars. For local dev, either configure ADC and a development project or let `get_secret()` return `Ok(None)` and use non-secret local defaults outside the secret helper.
-- In unit tests, leave `GOOGLE_CLOUD_PROJECT` unset to exercise the `Ok(None)` path, or call `get_secret_with_client()` with a mocked `SecretManagerService` built via `from_stub`.
+- In unit tests, leave `GOOGLE_CLOUD_PROJECT` unset to exercise the `Ok(None)` path, call `get_secret_with_client()` with a mocked `SecretManagerService::from_stub(...)`, or pass `.with_credentials(google_cloud_auth::credentials::anonymous::Builder::new().build())` when testing builder wiring without ADC (`2.1.0+` fails `build().await` early if credentials are missing).
 - For integration tests, use a dedicated project or secret prefix, create a temporary secret, add a version, access it, then disable/destroy/delete during cleanup.
 - If the app reads secrets on every request, cache the promise/future or load once at startup. Secret Manager calls have quota and latency; a deploy or autoscaling event can create a burst.
 

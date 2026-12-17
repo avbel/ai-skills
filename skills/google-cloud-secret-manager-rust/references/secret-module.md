@@ -17,6 +17,7 @@ static CLIENT: OnceCell<SecretManagerService> = OnceCell::const_new();
 
 #[derive(Debug)]
 pub enum SecretError {
+    ClientInit(Box<dyn StdError + Send + Sync>),
     SecretManager(GcpError),
     EmptyPayload(String),
     Utf8(FromUtf8Error),
@@ -25,6 +26,7 @@ pub enum SecretError {
 impl fmt::Display for SecretError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::ClientInit(error) => write!(f, "Secret Manager client init error: {error}"),
             Self::SecretManager(error) => write!(f, "Secret Manager error: {error}"),
             Self::EmptyPayload(name) => {
                 write!(f, "Secret Manager returned an empty payload for {name}")
@@ -37,6 +39,7 @@ impl fmt::Display for SecretError {
 impl StdError for SecretError {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
         match self {
+            Self::ClientInit(error) => Some(error.as_ref()),
             Self::SecretManager(error) => Some(error),
             Self::Utf8(error) => Some(error),
             Self::EmptyPayload(_) => None,
@@ -54,8 +57,8 @@ pub async fn get_secret(key: &str) -> Result<Option<String>, SecretError> {
         .await
     {
         Ok(client) => client,
-        Err(error) if is_secret_manager_unconfigured(error) => return Ok(None),
-        Err(error) => return Err(SecretError::SecretManager(error)),
+        Err(error) if is_unconfigured_message(&error.to_string()) => return Ok(None),
+        Err(error) => return Err(SecretError::ClientInit(Box::new(error))),
     };
 
     access_secret_name(client, &name).await
@@ -149,7 +152,11 @@ fn is_secret_manager_unconfigured(error: &GcpError) -> bool {
         return true;
     }
 
-    let message = error.to_string().to_ascii_lowercase();
+    is_unconfigured_message(&error.to_string())
+}
+
+fn is_unconfigured_message(raw: &str) -> bool {
+    let message = raw.to_ascii_lowercase();
     [
         "application default credentials",
         "could not load default credentials",

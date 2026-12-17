@@ -9,15 +9,16 @@ Use these conventions for [`rxRust/rxRust`](https://github.com/rxRust/rxRust), t
 
 ## Source Baseline
 
-- Current verified crate: `rxrust 1.0.0-rc.5`.
+- Current verified crate (Dec 2026): `rxrust 1.0.0-rc.6` (latest stable remains `0.15.0`).
 - Primary APIs: `Local`, `Shared`, `Observable`, `Subject`, `Subscription`, `from_iter`, `from_future`, `from_stream`, `into_future`, `into_stream`, scheduler operators.
-- Use versioned docs for rc APIs: `https://docs.rs/rxrust/1.0.0-rc.5/rxrust/`.
+- Use versioned docs for rc APIs: `https://docs.rs/rxrust/1.0.0-rc.6/rxrust/`.
+- Recent `1.0.0-rc.6` changes: `unsubscribe_on` renamed to `delay_unsubscription`, single-assignment subscription handles, and lifecycle/cancellation fixes for `take`, `ref_count`, and multi-input/short-circuit operators.
 - The guide at `https://rxrust.github.io/rxRust/latest/` is useful, but verify against crates.io/docs.rs because book examples can lag the latest rc.
-- `docs.rs/rxrust/latest` points at the latest stable release, not necessarily the latest rc.
+- `docs.rs/rxrust/latest` points at the latest stable release (`0.15.0`), not the latest rc.
 
 ```toml
 [dependencies]
-rxrust = "1.0.0-rc.5"
+rxrust = "1.0.0-rc.6"
 
 # For async interop examples
 futures = "0.3"
@@ -128,7 +129,7 @@ Patterns:
 
 ## Tokio Integration
 
-rxRust’s default `scheduler` feature uses Tokio-backed schedulers on native targets. For async/timer operators in a Tokio app, use `Shared` unless you intentionally run `Local` inside a current-thread local context.
+rxRust’s default `scheduler` feature uses Tokio-backed schedulers on native targets. For async/timer operators in a Tokio app, use `Shared` unless you intentionally run `Local` inside a `LocalSet` or `#[tokio::main(flavor = "local")]` (`LocalRuntime` on Tokio 1.51+).
 
 ### Stream → Observable → Stream
 
@@ -256,7 +257,7 @@ fn main() {
 
 ## Review Checklist
 
-- [ ] Pinned `rxrust` version matches the project policy (`1.0.0-rc.5` for latest rc as of this skill).
+- [ ] Pinned `rxrust` version matches the project policy (`1.0.0-rc.6` for latest rc as of Dec 2026).
 - [ ] `Local` vs `Shared` choice matches thread movement and captured state.
 - [ ] Push/pull boundary is explicit: `from_iter`, `from_stream`, `into_stream`, `from_future`, `into_future`.
 - [ ] Async runtime assumptions are explicit; Tokio-backed scheduler is not silently used in smol/async-std code.

@@ -10,8 +10,9 @@ Use these conventions for Rust error handling with [`eyre-rs/eyre`](https://gith
 ## Source Baseline
 
 - Prefer released docs from `docs.rs/eyre`, crates.io, and the matching GitHub release over older snippets.
-- Current stable: `eyre 0.6.12`.
+- Current stable (checked Dec 2026): `eyre 0.6.14`, `color-eyre 0.6.5`, MSRV `1.65.0`.
 - Eyre is **for applications and binaries**, not libraries. Library crates should use `thiserror` or hand-written error enums.
+- Recent `0.6.x` additions: default type parameter `eyre::Result<T = ()>` (so `eyre::Result` means `eyre::Result<()>`), `eyre::Ok(val)`, `eyre::OptionExt::ok_or_eyre("msg")`, one-argument `ensure!(cond)`, improved stable backtrace support, and `Report::downcast_mut` soundness fix (`0.6.14` also removed the `pyo3` feature).
 
 ## Cargo.toml
 
@@ -27,17 +28,14 @@ eyre = "0.6"
 color-eyre = "0.6"
 ```
 
-For anyhow compatibility (migrating from anyhow):
-```toml
-[dependencies]
-eyre = { version = "0.6", features = ["anyhow"] }
-```
+Note: `eyre 0.6.14` only exposes `auto-install` and `track-caller` features (both enabled by default). Do **not** add `features = ["anyhow"]` on `0.6.x` — that feature only exists on the unreleased `1.0` branch.
 
 ## Core Types
 
 - `eyre::Report` — trait-object wrapper around any `std::error::Error + Send + Sync + 'static`. The primary error type.
-- `eyre::Result<T>` — alias for `Result<T, Report>`. Prefer in function signatures.
+- `eyre::Result<T = ()>` — alias for `Result<T, Report>` (`T` defaults to `()` in `0.6.14+`, so `fn main() -> eyre::Result` works). Prefer in function signatures.
 - `eyre::Result<T, E>` — also works for custom error types; `E` must impl `std::error::Error`.
+- `eyre::Ok(value)` — equivalent to `Ok::<_, eyre::Report>(value)` for ergonomic closure return inference.
 
 ```rust
 use eyre::Result;
@@ -67,7 +65,7 @@ fn load_config(path: &str) -> Result<Config> {
 
 - Use `.wrap_err("static message")` for cheap, static strings.
 - Use `.wrap_err_with(|| format!(...))` when the message allocates — the closure runs **only on error**.
-- `WrapErr` is **only implemented for `Result`**, not `Option`. This is intentional: `wrap_err` implies wrapping a source error, which `Option` doesn't have.
+- `WrapErr` is **only implemented for `Result`**, not `Option`. This is intentional: `wrap_err` implies wrapping a source error, which `Option` doesn't have. For `Option<T>`, use `eyre::OptionExt::ok_or_eyre("message")` or `.ok_or_else(|| eyre!(...))`.
 
 ## The `eyre!` Macro
 
@@ -159,12 +157,14 @@ Key differences:
 - `anyhow!` → `eyre!` (macro name, also available as alias)
 - `anyhow::Error` → `eyre::Report` (type name)
 - `anyhow::Result<T>` → `eyre::Result<T>` (type alias)
-- `WrapErr` is **not** implemented for `Option` (use `ok_or_eyre!` or `.ok_or_else(|| eyre!(...))`)
+- `WrapErr` is **not** implemented for `Option` — use `eyre::OptionExt::ok_or_eyre("static msg")` or `.ok_or_else(|| eyre!(...))`
 
-Enable the `anyhow` feature for drop-in compatibility:
 ```rust
-use eyre::{anyhow, bail, ensure, Context, Result};
-// Context is re-exported as an alias for WrapErr
+use eyre::{OptionExt, WrapErr, eyre, Result};
+
+let user = users.get(&id).ok_or_eyre("user not found")?;
+let cfg = std::fs::read_to_string(&path)
+    .wrap_err_with(|| format!("reading {path}"))?;
 ```
 
 ## What NOT to Do

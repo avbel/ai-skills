@@ -10,7 +10,7 @@ Use these conventions for Rust HTTP clients built with `seanmonstar/reqwest`.
 ## Source Baseline
 
 - Prefer released docs from `docs.rs/reqwest`, crates.io, and the matching GitHub release over older snippets.
-- Current docs.rs baseline checked for this skill: `reqwest 0.13.3`.
+- Current docs.rs baseline checked for this skill (Dec 2026): `reqwest 0.13.5` (MSRV `1.85.0`, bumped in `0.13.4`).
 - Reqwest is an ergonomic, batteries-included HTTP client with async and blocking APIs.
 - The async API requires Tokio. The blocking API is feature-gated and must not run directly inside an async runtime.
 - Reqwest implements Tower `Service<Request>` for `Client`, but ordinary code usually uses `Client` request builders.
@@ -29,9 +29,9 @@ serde = { version = "1", features = ["derive"] }
 
 Common feature choices:
 
-- `default-tls` is enabled by default and currently uses rustls, but the docs describe it as a backend-agnostic default. Use explicit features and builder methods when the backend matters.
-- `rustls` enables the Rustls TLS backend.
-- `native-tls` uses system TLS on Windows and macOS and OpenSSL on Linux. `native-tls-vendored` compiles OpenSSL when needed.
+- `default-tls` is enabled by default and uses `rustls` (backed by `aws-lc-rs` and `rustls-platform-verifier` since `0.13.0`), though the docs describe it as a backend-agnostic default. Use explicit features and builder methods when the backend matters.
+- `rustls` enables the Rustls TLS backend with `aws-lc-rs`; use `rustls-no-provider` if you install a custom crypto provider (such as `ring`). Old root-store features (`rustls-tls-webpki-roots`, `rustls-tls-native-roots`) were removed in `0.13`; call `tls_certs_only(...)` when overriding platform roots.
+- `native-tls` uses system TLS on Windows and macOS and OpenSSL on Linux (with ALPN enabled by default; use `native-tls-no-alpn` to disable, and TLS 1.3 is supported as of `0.13.4`). `native-tls-vendored` compiles OpenSSL when needed.
 - `http2` is enabled by default; keep it enabled for APIs that require HTTP/2.
 - `json` enables `RequestBuilder::json()` and `Response::json()`.
 - `form` enables `RequestBuilder::form()`.
@@ -64,6 +64,7 @@ fn http_client() -> reqwest::Result<reqwest::Client> {
 
 - Prefer `Client::builder().build()?` over `Client::new()` in application code so TLS/resolver initialization errors are returned instead of panicking.
 - Set both `connect_timeout` and whole-request `timeout` for network-facing services.
+- Tune `http1_max_headers(usize)` (`0.13.5+`, default 100) if talking to peers that send many headers, and `tls_sslkeylogfile(true)` (`0.13.4+`) only for local TLS debugging (`SSLKEYLOGFILE`).
 - Use `https_only(true)` unless cleartext HTTP is explicitly required.
 - Set a user agent for production clients; many APIs use it for support and abuse handling.
 - Configure redirect policy intentionally for auth, signed URLs, and cross-origin requests.
@@ -116,6 +117,8 @@ Reqwest errors carry useful classifiers. Preserve them in domain errors instead 
 fn classify_reqwest_error(error: &reqwest::Error) -> &'static str {
     if error.is_timeout() {
         "timeout"
+    } else if error.is_dns() {
+        "dns"
     } else if error.is_connect() {
         "connect"
     } else if error.is_status() {
@@ -132,6 +135,7 @@ fn classify_reqwest_error(error: &reqwest::Error) -> &'static str {
 }
 ```
 
+- Use `error.is_dns()` (`0.13.5+`) to separate DNS resolution failures from TCP/TLS connect errors.
 - Use `error.status()` to preserve HTTP status when the error came from `error_for_status`.
 - Treat timeout, connect, body, decode, redirect, and status failures differently in retry logic and metrics.
 - Strip sensitive URLs before returning errors to users or structured logs.

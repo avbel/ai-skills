@@ -10,12 +10,13 @@ Use these conventions for Rust error handling with [`dtolnay/anyhow`](https://gi
 ## Source Baseline
 
 - Prefer released docs from `docs.rs/anyhow`, crates.io, and the matching GitHub release over older blog snippets.
-- Latest 1.x release line. Add to `Cargo.toml`:
+- Checked Dec 2026: `anyhow 1.0.105` (MSRV `1.68`). Add to `Cargo.toml`:
   ```toml
   [dependencies]
   anyhow = "1"
   ```
 - For no-std: `anyhow = { version = "1", default-features = false }`. A global allocator is still required.
+- Recent 1.0.x notes: `1.0.102` dropped the legacy `backtrace` crate dependency in favor of `std::backtrace::Backtrace`; `1.0.103` fixed a Stacked Borrows issue in `Error::downcast_mut`; `1.0.105` made reallocated boxed errors downcastable.
 
 ## Application vs Library Split
 
@@ -27,7 +28,7 @@ This is the most important rule. Pick the right tool at the right boundary:
 
 ## Core Types
 
-- `anyhow::Error` — a trait-object wrapper around any `std::error::Error + Send + Sync + 'static`. Size of two pointers (vs `Box<dyn Error>`'s one) because it stores a vtable for context.
+- `anyhow::Error` — a thin trait-object wrapper around any `std::error::Error + Send + Sync + 'static`. Size of **one pointer** (vs `Box<dyn Error>`'s two pointers) because the vtable pointer is stored inside the heap allocation.
 - `anyhow::Result<T>` — alias for `Result<T, anyhow::Error>`. Prefer this in function signatures.
 - `anyhow::Chain` — iterator over the source-error chain (used by `.chain()`).
 
@@ -121,9 +122,9 @@ match load_config("settings.toml") {
   ```
   Rust formats the error with `{:?}`, so you get the full chain automatically.
 
-## Backtraces (Rust ≥ 1.65)
+## Backtraces (std::backtrace)
 
-- Anyhow captures a `std::backtrace::Backtrace` at error construction when the inner error does not already carry one.
+- Anyhow captures a `std::backtrace::Backtrace` at error construction when the inner error does not already carry one (requires Rust ≥ 1.65; `anyhow >= 1.0.102` uses `std::backtrace` exclusively with no `backtrace` crate dependency).
 - Control via env vars (same conventions as `std::backtrace`):
   - `RUST_BACKTRACE=1` — backtraces for panics and errors.
   - `RUST_LIB_BACKTRACE=1` — backtraces for errors only.

@@ -1,6 +1,6 @@
 ---
 name: walkdir-rust
-description: Use when recursively walking directories in Rust with walkdir — WalkDir iterator, DirEntry, filter_entry, depth control, symlink following, and error handling.
+description: Use when recursively walking directories in Rust with walkdir 3 — WalkDir iterator, cursor::Cursor TOCTOU-safe parent-FD API, DirEntry, filter_entry, depth control, symlink loop detection, and error handling.
 ---
 
 # Walkdir Rust
@@ -10,15 +10,19 @@ Use these conventions for directory traversal with [`BurntSushi/walkdir`](https:
 ## Source Baseline
 
 - Prefer released docs from `docs.rs/walkdir`, crates.io, and the matching GitHub release.
-- Current stable: `walkdir 2.5`.
-- No external dependencies (zero-dep crate).
-- Cross-platform: Linux, macOS, Windows.
+- Current stable (checked Dec 2026): **`walkdir 3.1.1`** (Edition 2024, **MSRV `1.85`**).
+- `walkdir 3.0.0` (Dec 2026) is a complete **TOCTOU-safe rewrite** using parent-relative file descriptor calls (`openat`/`fstatat` on Unix, `statx` on Linux in `3.1`, Windows equivalents). Dependencies: `same-file` plus platform FFI (`libc` on Unix/WASI, `windows-sys` on Windows).
+- **Breaking changes from `walkdir 2.x`:**
+  - `walkdir` defines its own `Metadata`, `FileType`, `Permissions`, and `OpenOptions` types (mirroring `std::fs` without direct conversion). Stay on `walkdir = "2"` only if your MSRV is < `1.85` or public signatures require `std::fs::Metadata` / `std::fs::FileType`.
+  - Top-level `walkdir::Result` type alias was removed — use `Result<T, walkdir::Error>`.
+  - `WalkDir::max_open` no longer defaults to a small cap (parent directory FDs stay open by default for TOCTOU safety).
+- Cross-platform: Linux, macOS, Windows, and Unix/WASI targets.
 
 ## Cargo.toml
 
 ```toml
 [dependencies]
-walkdir = "2"
+walkdir = "3"
 ```
 
 No features to enable. The crate works as-is.
@@ -138,7 +142,7 @@ for entry in WalkDir::new("project").into_iter().filter_map(|e| e.ok()) {
 ```rust
 use walkdir::{DirEntry, WalkDir};
 
-let files: Vec<path::PathBuf> = WalkDir::new("src")
+let files: Vec<std::path::PathBuf> = WalkDir::new("src")
     .into_iter()
     .filter_entry(|e| !is_hidden(e))
     .filter_map(|e| e.ok())
@@ -203,12 +207,12 @@ use walkdir::WalkDir;
 // Follow symlinks (detect cycles automatically)
 for entry in WalkDir::new("project").follow_links(true) {
     let entry = entry?;
-    // Cycles are detected and reported as Error with cycle_detected() == true
+    // Cycles are detected and reported as Error with loop_ancestor().is_some()
 }
 ```
 
 - Without `follow_links`, symlinks are reported but not traversed.
-- With `follow_links(true)`, walkdir detects cycles and returns an error with `Error::cycle_detected()`.
+- With `follow_links(true)`, walkdir detects cycles and returns an error where `Error::loop_ancestor()` is `Some(ancestor_path)`.
 - Always check error types when following symlinks:
 
 ```rust
@@ -218,8 +222,8 @@ for result in WalkDir::new("project").follow_links(true) {
     match result {
         Ok(entry) => println!("{}", entry.path().display()),
         Err(e) => {
-            if e.cycle_detected() {
-                eprintln!("cycle detected: {}", e.path().display());
+            if let Some(ancestor) = e.loop_ancestor() {
+                eprintln!("cycle detected at {:?} -> {}", e.path(), ancestor.display());
                 continue; // skip and keep walking
             }
             eprintln!("error: {e}");
@@ -231,18 +235,18 @@ for result in WalkDir::new("project").follow_links(true) {
 ## Error Handling
 
 ```rust
-use walkdir::{Error, WalkDir};
+use walkdir::WalkDir;
 
 for result in WalkDir::new("/root-owned") {
     match result {
         Ok(entry) => process(&entry),
         Err(e) => {
-            if e.io_error().is_some() {
+            if let Some(io_err) = e.io_error() {
                 // I/O error (permission denied, not found, etc.)
-                eprintln!("I/O error at {}: {}", e.path().display(), e);
+                eprintln!("I/O error at {:?}: {io_err}", e.path());
             }
-            if e.cycle_detected() {
-                eprintln!("cycle detected at: {}", e.path().display());
+            if let Some(ancestor) = e.loop_ancestor() {
+                eprintln!("cycle detected at {:?} -> {}", e.path(), ancestor.display());
             }
             // Continue walking — errors don't stop iteration
             continue;
@@ -251,10 +255,31 @@ for result in WalkDir::new("/root-owned") {
 }
 ```
 
-- `Error::io_error()` — returns `Option<&io::Error>`.
-- `Error::path()` — the path that caused the error.
-- `Error::cycle_detected()` — true if a symlink cycle was found.
+- `Error::io_error()` — returns `Option<&io::Error>` (`into_io_error()` consumes self).
+- `Error::path()` — returns `Option<&Path>` for the path that caused the error.
+- `Error::loop_ancestor()` — returns `Option<&Path>` pointing to the ancestor when a symlink cycle was detected.
+- `Error::depth()` — returns the depth where the error occurred.
 - Errors are yielded inline; subsequent entries are still iterated.
+
+## `walkdir::cursor::Cursor` — TOCTOU-Safe Lower-Level API (`3.0+`)
+
+When you need race-free metadata/opening relative to the parent directory FD (or fewer allocations via borrowed entries), use `walkdir::cursor::Cursor` (and `3.1+`'s shallow directory cursor for single-directory iteration):
+
+```rust
+use walkdir::cursor::Cursor;
+
+// Skip depth 0 (root has no parent directory FD)
+let mut cursor = Cursor::builder().min_depth(1).build("src");
+while let Some(result) = cursor.next() {
+    let entry = result?;
+    let parent = entry.parent().expect("parent file descriptor");
+    let dir_entry = entry.dir_entry();
+    let len = parent.metadata(dir_entry.file_name())?.len();
+    println!("{} ({len} bytes)", dir_entry.path().display());
+}
+```
+
+Trade-off: `Cursor` borrows entries (not a standard `Iterator`), so use `WalkDir` for ergonomics and `Cursor` when TOCTOU safety on follow-up `open`/`metadata` calls or minimal allocation matters.
 
 ## contents_first — Yield Children Before Parents
 
@@ -336,7 +361,8 @@ Walkdir depends on `same_file` for detecting same-file relationships. This is us
 | Not handling I/O errors | Always handle `Err` entries in the iterator |
 | Calling `metadata()` unnecessarily | Use `file_type()` for type checks — it's free (cached from readdir) |
 | Forgetting `into_iter()` | `WalkDir` is the builder; call `.into_iter()` to get the iterator |
-| Using `follow_links` without cycle detection | Always check `Error::cycle_detected()` when `follow_links(true)` |
+| Using `follow_links` without cycle detection | Always check `Error::loop_ancestor().is_some()` when `follow_links(true)` |
+| Passing `walkdir 3` `Metadata`/`FileType` to `std::fs` APIs | `walkdir 3` defines its own mirror types (no `std::fs` conversion); wrap behind a trait or stay on `walkdir 2` if `std::fs` types are required |
 | Sorting has a cost | Remove `.sort_by()` if order doesn't matter |
 
 ## Review Checklist
@@ -344,7 +370,8 @@ Walkdir depends on `same_file` for detecting same-file relationships. This is us
 - [ ] `filter_entry` used to skip directories (not `.filter()` which still recurses).
 - [ ] I/O errors handled per-entry, not unwrap'd.
 - [ ] `file_type()` used for type checks instead of `metadata()` where possible.
-- [ ] `follow_links(true)` accompanied by `Error::cycle_detected()` checks.
+- [ ] `follow_links(true)` accompanied by `Error::loop_ancestor()` checks.
+- [ ] `walkdir::cursor::Cursor` used when TOCTOU-safe parent-FD `open`/`metadata` is needed.
 - [ ] `max_depth` used when deep recursion is not needed.
 - [ ] `contents_first(true)` used for post-order traversal patterns.
 - [ ] No unnecessary `.into_path()` allocations unless ownership is needed past the iterator.

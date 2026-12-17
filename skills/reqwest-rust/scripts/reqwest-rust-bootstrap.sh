@@ -89,6 +89,8 @@ async fn download_to_file(
     snippet='fn classify_reqwest_error(error: &reqwest::Error) -> &'"'"'static str {
     if error.is_timeout() {
         "timeout"
+    } else if error.is_dns() {
+        "dns"
     } else if error.is_connect() {
         "connect"
     } else if error.is_status() {

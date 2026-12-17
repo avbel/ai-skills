@@ -1,34 +1,37 @@
 ---
 name: hotpath-rust
-description: "Use when profiling Rust applications with pawurb/hotpath-rs: timing, allocations, CPU sampling, Tokio runtime metrics, async channels/streams/futures, static reports, live TUI, MCP server integration, or AI-assisted performance analysis."
+description: "Use when profiling Rust applications with hotpath-rs/hotpath: timing, allocations, CPU sampling, Callgrind instruction counts, locks, SQL/HTTP/I/O tracing, Tokio runtime metrics, async channels/streams/futures, Prometheus, live TUI, or MCP server integration."
 ---
 
 # Hotpath Rust
 
-Use these conventions for Rust performance profiling with `pawurb/hotpath-rs`.
+Use these conventions for Rust performance profiling with `hotpath-rs/hotpath` (formerly `pawurb/hotpath-rs`).
 
 ## Source Baseline
 
-- Prefer current docs from `hotpath.rs`, docs.rs, crates.io, and the matching GitHub release.
-- Current baseline checked for this skill: `hotpath 0.16.1`.
-- `hotpath` instruments Rust code for wall-clock timing, allocations, CPU samples, thread stats, async data flow, Tokio runtime metrics, static reports, live TUI dashboards, and MCP access for AI agents.
-- Keep profiling behind local crate features. With the main `hotpath` feature disabled, instrumentation macros are noops.
+- Prefer current docs from `hotpath.rs`, docs.rs, crates.io, and the matching GitHub release (`https://github.com/hotpath-rs/hotpath`).
+- Current baseline checked for this skill (Dec 2026): `hotpath 0.34.0`.
+- `hotpath` instruments Rust code for wall-clock timing, allocations, CPU samples, Callgrind instruction counts, thread stats, lock contention, SQL/HTTP/axum/I/O tracing, async data flow, Tokio runtime metrics, Criterion benchmarks, Prometheus/Grafana export, static reports, live TUI dashboards, `hotpath-cloud` CI regression checks, and MCP access for AI agents.
+- Keep profiling behind local crate features. With the main `hotpath` feature disabled, instrumentation macros are noops and optional dependencies are not compiled.
+- Recent breaking changes (`0.32`–`0.33`): JSON reports unified percentiles under one key and renamed `label` fields to `name`; `0.33` infers method type names automatically from source paths (`impl_type` remains supported; use `label` to pin custom names).
 - Treat JSON report formats, TUI internals, MCP internals, and advanced configuration as evolving surfaces.
 
 ## Cargo
 
-Keep `hotpath` optional and expose profiling as explicit application features:
+Keep `hotpath` feature-gated and expose profiling as explicit application features. In `0.34`, every profiling feature (`hotpath-alloc`, `hotpath-cpu`, `hotpath-callgrind`, `hotpath-mcp`, `hotpath-prometheus`) already implies `hotpath/hotpath`, so a single flag like `--features=hotpath-alloc` is enough:
 
 ```toml
 [dependencies]
-hotpath = "0.16.1"
+hotpath = "0.34"
 
 [features]
 hotpath = ["hotpath/hotpath"]
-hotpath-alloc = ["hotpath/hotpath-alloc"]
-hotpath-cpu = ["hotpath/hotpath-cpu"]
-hotpath-mcp = ["hotpath/hotpath-mcp"]
-hotpath-tokio = ["hotpath/hotpath", "hotpath/tokio"]
+hotpath-alloc = ["hotpath", "hotpath/hotpath-alloc"]
+hotpath-cpu = ["hotpath", "hotpath/hotpath-cpu"]
+hotpath-callgrind = ["hotpath", "hotpath/hotpath-callgrind"]
+hotpath-mcp = ["hotpath", "hotpath/hotpath-mcp"]
+hotpath-prometheus = ["hotpath", "hotpath/hotpath-prometheus"]
+hotpath-tokio = ["hotpath", "hotpath/tokio"]
 ```
 
 For Tokio applications, keep the normal Tokio dependency explicit:
@@ -36,14 +39,19 @@ For Tokio applications, keep the normal Tokio dependency explicit:
 ```toml
 [dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
-hotpath = "0.16.1"
+hotpath = "0.34"
 ```
 
-Add channel-family features only for the channel APIs actually used:
+Add ecosystem and channel features only for the APIs actually used:
 
 ```toml
 [features]
-hotpath-data-flow = ["hotpath/hotpath", "hotpath/tokio", "hotpath/futures"]
+hotpath-data-flow = ["hotpath", "hotpath/tokio", "hotpath/futures"]
+# Optional ecosystem tracing features available in 0.34:
+# locks: hotpath/parking_lot, hotpath/async-lock
+# sql: hotpath/sqlx, hotpath/diesel, hotpath/toasty
+# http: hotpath/reqwest-0-13, hotpath/reqwest-0-12, hotpath/ureq-3, hotpath/axum-0-8
+# benchmarks: hotpath/criterion-0-8 (or 0-5 / 0-6 / 0-7)
 ```
 
 ## Basic Function Profiling
@@ -90,7 +98,7 @@ cargo run --features=hotpath
 Run allocation reports with:
 
 ```bash
-cargo run --features='hotpath,hotpath-alloc'
+cargo run --features='hotpath-alloc'
 ```
 
 Use `HOTPATH_OUTPUT_FORMAT=json` and `HOTPATH_OUTPUT_PATH=report.json` when a test, benchmark, CI job, or AI agent should parse the result.
@@ -257,7 +265,7 @@ Useful log tools include `function_timing_logs`, `function_alloc_logs`, `channel
 Install the dashboard separately:
 
 ```bash
-cargo install hotpath --features=tui --version '^0.16.1'
+cargo install hotpath --features=tui --version '^0.34'
 ```
 
 Run the console in one terminal:
@@ -288,19 +296,21 @@ debug = true
 
 ```bash
 cargo install samply --locked
-cargo install hotpath --bin hotpath-samply --version '^0.16.1'
-cargo run --features='hotpath,hotpath-alloc,hotpath-cpu' --profile profiling
+cargo install hotpath --bin hotpath-samply --version '^0.34'
+cargo run --features='hotpath-alloc,hotpath-cpu' --profile profiling
 ```
 
 On Linux, CPU profiling may need temporary kernel profiling permissions and `setsid -w`:
 
 ```bash
-setsid -w cargo run --features='hotpath,hotpath-alloc,hotpath-cpu' --profile profiling
+setsid -w cargo run --features='hotpath-alloc,hotpath-cpu' --profile profiling
 ```
 
 - Ensure `samply` and `hotpath-samply` are in `PATH`, or set `HOTPATH_SAMPLY_BIN` and `HOTPATH_SAMPLY_WRAPPER_BIN`.
-- For methods in `impl` blocks, use `#[hotpath::measure(impl_type = "TypeName")]` or `#[hotpath::measure_all]` so CPU attribution matches demangled method names.
+- In `0.33+`, methods in `impl` blocks automatically include their type in reported names; use `#[hotpath::measure(label = "...")]` when you need a fixed custom name or `#[hotpath::measure_all]` to instrument every method in an `impl` block.
 - `hotpath-cpu` rewrites measured functions to `#[inline(never)]` for better attribution unless `HOTPATH_KEEP_INLINE=1` is set before macro expansion.
+- For deterministic, noise-free instruction counts in local optimization or CI regression checks, use `hotpath-callgrind` (supports x86_64 and ARM64 Linux; excludes profiler threads automatically in `0.31+`).
+- For production monitoring or PR regression tracking, enable `hotpath-prometheus` (Prometheus/Grafana export) or `hotpath-cloud` (CI PR diffs).
 
 ## Reporting and Configuration
 

@@ -1,19 +1,17 @@
 ---
 name: otel-observable-handles-rust
-description: Use when registering OpenTelemetry observable instruments (gauge, counter, up-down counter) in Rust with opentelemetry-sdk 0.27+. Dropping the handle returned by `.build()` unregisters the instrument and causes a monotonic memory leak in the SDK pipeline. This skill enforces the keep-alive pattern.
+description: Use when registering OpenTelemetry observable instruments (gauge, counter, up-down counter) in Rust with opentelemetry_sdk 0.27-0.33+. Enforces single startup registration, #[must_use] handle retention, and avoiding unbounded callback/aggregator leaks.
 ---
 
-# OpenTelemetry Rust observable-instrument handle leak
+# OpenTelemetry Rust Observable-Instrument Lifecycle & Leak Prevention
 
-## The bug
+## How `opentelemetry_sdk` 0.27–0.33 handles observables (checked Dec 2026)
 
-In `opentelemetry-sdk` 0.27 through (at least) 0.31, calling `.build()` on
-a meter's observable-instrument builder returns a handle. **Dropping the
-handle calls `unregister()` on the pipeline**. The next `Pipeline::produce()`
-cycle then re-allocates a new aggregator entry in
-`Inserter::cached_aggregator`'s HashMap. Over hundreds of 30-second export
-cycles this grows the HashMap without bound — a real, monotonic leak that
-heap profilers attribute to `Pipeline::produce`.
+In `opentelemetry` / `opentelemetry_sdk` `0.27` through `0.33.1`, calling `.with_callback(...).build()` registers a boxed closure directly inside `PipelineInner::callbacks` and returns a zero-sized `Observable*<T>` marker (`PhantomData<T>`, no `Drop` unregister hook):
+
+1. **No unregister API:** Once registered, a callback and every `Arc`/value it captures live until `SdkMeterProvider` is dropped. Calling `.u64_observable_*().with_callback(...).build()` repeatedly (per request, per tick, inside a loop, or inside another callback) **leaks memory monotonically** (`opentelemetry-rust#2778`) and grows pipeline callback/aggregator state on every call.
+2. **Unbounded instrument/attribute cardinality:** Repeatedly building observables with dynamic names or observing unbounded attribute sets grows `Inserter::aggregators` without bound across export cycles (`Pipeline::produce`).
+3. **Startup-owned handle discipline:** Older/alternate OTel SDK designs unregister on handle drop, and returning built handles from a `#[must_use]` startup `register()` function makes single-registration-at-startup verifiable at review time and forward-compatible if a future SDK adds drop-based cleanup.
 
 This applies to **all** observable instruments, not just gauges:
 - `u64_observable_gauge` / `f64_observable_gauge` / `i64_observable_gauge`
@@ -21,37 +19,37 @@ This applies to **all** observable instruments, not just gauges:
 - `i64_observable_up_down_counter` / `f64_observable_up_down_counter`
 
 It does **not** apply to synchronous instruments (counter, histogram,
-up-down counter) — those record values directly and own no
-unregister-on-drop handle.
+up-down counter) — though those should also be constructed once and cloned/reused rather than rebuilt per request.
 
 ## Smell test
 
-If you see code like this, it leaks:
+If you see fire-and-forget registration or registration inside any repeating code path, fix it:
 
 ```rust
-// LEAK: handle is dropped at end of statement → unregister → next produce()
-// cycle re-allocates the aggregator → HashMap grows forever.
+// SMELL / LEAK RISK:
+// 1. If called more than once (per request, per task, per reconnect), each
+//    `.with_callback(...).build()` permanently appends another boxed closure
+//    to PipelineInner::callbacks until SdkMeterProvider drops.
+// 2. Ignoring the return value hides registration lifetime in code review and
+//    breaks if an SDK version unregisters on handle drop.
 meter
     .u64_observable_gauge("my.metric")
     .with_callback(move |obs| obs.observe(value(), &[]))
     .build();
 ```
 
-The compiler does not warn. You need `#[must_use]` on the registration
-function (see below) and code review to catch it.
+The compiler does not warn. Mark your startup registration function `#[must_use]` (see below) and audit call sites in code review.
 
-## The fix
+## The pattern
 
-Collect handles into `Vec<Box<dyn std::any::Any>>` and bind them in `main()`
-for the entire process lifetime:
+Centralize all observable registrations into startup `register()` functions that return `Vec<Box<dyn std::any::Any>>`, bind them in `main()` for the entire process lifetime, and drop them only after `provider.shutdown()`:
 
 ```rust
-/// Register observable instruments.
+/// Register observable instruments once at startup.
 ///
-/// The returned handles **must be kept alive** for the entire process
-/// lifetime. Dropping them unregisters the instruments and causes a
-/// monotonic memory leak in the OTel SDK pipeline (Inserter::cached_aggregator
-/// re-allocates an aggregator entry on every export cycle).
+/// Call only once per process; repeating `.with_callback(...).build()` leaks
+/// callbacks in `PipelineInner::callbacks`. Keep the returned handles alive
+/// until after `SdkMeterProvider::shutdown()`.
 #[must_use]
 pub fn register(meter: &Meter, state: Arc<AppState>) -> Vec<Box<dyn std::any::Any>> {
     let mut handles: Vec<Box<dyn std::any::Any>> = Vec::new();
@@ -106,11 +104,13 @@ drop(_gauge_handles);
    identifier).
 
 2. **Drop AFTER `provider.shutdown()`**, not before. The shutdown call
-   flushes a final export cycle; if handles are already dropped, that
-   final cycle re-allocates the leaking aggregator entry one last time.
+   flushes a final export cycle; keeping handles alive across shutdown keeps
+   ownership explicit and safe across SDK versions.
 
-3. **Mark `register()` `#[must_use]`.** If a future refactor accidentally
-   discards the return value, the compiler will flag it.
+3. **Mark `register()` `#[must_use]` and call it once.** Never invoke
+   `.u64_observable_*().with_callback(...).build()` inside loops, reconnect
+   handlers, or request paths — register once at startup and read shared
+   atomic/lock-free state (`Arc<AppState>`) inside the callback.
 
 4. **Use `Vec<Box<dyn Any>>`, not a struct.** The handle types from
    `opentelemetry-sdk` are not part of the public API and change between
@@ -125,37 +125,29 @@ drop(_gauge_handles);
 
 ## Verification
 
-Without the fix, on a process that exports every 30s, expect ~30–100 MB
-of net-retained heap growth per few hours — concentrated in
-`Pipeline::produce` → `Inserter::cached_aggregator`.
+On a service exporting every 30s, repeated observable registration or unbounded
+attribute cardinality shows up as steady net-retained heap growth across
+multi-hour runs (attributed to callback registration or `Pipeline::produce` /
+`Inserter::cached_aggregator`).
 
 Diagnose with `jeprof --base=first.heap last.heap` (differential mode,
 not hotspot mode). Hotspot mode shows what allocates *most*; differential
 shows what is allocated and *never freed* — that's the leak signal.
 
-With the fix, jemalloc-allocated bytes attributable to `Pipeline::produce`
-stay flat across multi-hour runs.
+With single startup registration and bounded attributes, retained heap bytes
+attributable to the OTel metrics pipeline stay flat across multi-hour soak runs.
 
 ## Why differential heap profiling matters here
 
-The leak is invisible in standard hotspot profiles because each
-`produce()` cycle's allocation is tiny (one HashMap entry per dropped
-gauge per cycle). The cumulative growth only shows up when you compare
-two heap snapshots taken hours apart. If you only ever profile hotspots,
-you will chase larger but bounded allocators (request handlers, caches)
-and miss the actual unbounded growth.
-
-## Found-in-the-wild example
-
-`crates/rpc-node/src/telemetry/observer.rs::register` and
-`crates/rpc-node/src/telemetry/mem_observer.rs::register_*` in the
-sui-node-power-tools repo had 17 sites of this bug. All fixed in a
-single commit (2d1b2ca, 2026-05-02). Symptom before the fix: jemalloc
-RSS grew ~30 MB/hr against a stable workload; afterwards: flat over 5h
-soak.
+Pipeline growth is invisible in short hotspot profiles because each export or
+repeated registration allocates a small amount. Cumulative growth only stands
+out when you compare two heap snapshots taken hours apart. If you only ever
+profile hotspots, you will chase larger but bounded allocators (request
+handlers, caches) and miss unbounded retention.
 
 ## Quick checklist when reviewing OTel code
 
+- [ ] Every `.observable_*().with_callback(...).build()` runs **once at startup**, never in loops, request paths, reconnect handlers, or other callbacks.
 - [ ] Every `.observable_*().build()` call site captures the return value.
 - [ ] Capture target is a `Vec<Box<dyn Any>>` (or equivalent long-lived
       collection), not `let _ = ...`.
@@ -163,4 +155,4 @@ soak.
 - [ ] In `main`, the bound name has a leading underscore but is **not**
       a bare `_` (which is a discard pattern, not a binding).
 - [ ] The handles vec is dropped *after* `telemetry.shutdown()` returns.
-- [ ] No instrument is built inside a callback or short-lived scope.
+- [ ] Callback attributes are low-cardinality and bounded (no unbounded IDs or timestamps).

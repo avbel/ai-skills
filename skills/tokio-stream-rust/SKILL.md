@@ -10,8 +10,9 @@ Use these conventions for working with [`tokio-rs/tokio`](https://github.com/tok
 ## Source Baseline
 
 - Prefer released docs from `docs.rs/tokio-stream`, crates.io, and the matching GitHub release.
-- Current stable: `tokio-stream 0.1.18`.
+- Current stable (checked Dec 2026): `tokio-stream 0.1.19` (MSRV `1.71`, minimum `tokio >= 1.38.0`).
 - This crate depends on `tokio` and `futures-core`.
+- Recent `0.1.18`–`0.1.19` additions: `JoinSetStream` wrapper (for `tokio::task::JoinSet`), `ChunksTimeout::into_remainder()`, `FromStream` for standard collections, `FusedStream` for stream adaptors, and cooperative budgeting in `iter`/`empty`/`once`.
 
 ## Cargo.toml
 
@@ -80,10 +81,14 @@ let skipped = stream::iter(1..=100).skip(10);
 // Collect into Vec
 let items: Vec<i32> = stream::iter(1..=10).collect().await;
 
-// ForEach — process each item
-stream::iter(1..=10).for_each(|x| async move {
+// Consume items asynchronously (`tokio_stream::StreamExt` does not define `for_each`)
+let mut s = stream::iter(1..=10);
+while let Some(x) = s.next().await {
     println!("{x}");
-}).await;
+}
+
+// Async transform with `then`
+let mapped = stream::iter(1..=10).then(|x| async move { x * 2 });
 
 // Fold into accumulator
 let sum = stream::iter(1..=10)
@@ -117,10 +122,16 @@ while let Some(msg) = stream.next().await {
 let rx = tx.subscribe();
 let mut stream = BroadcastStream::new(rx);
 
-// watch::Receiver → Stream (yields on change)
+// watch::Receiver → Stream (yields initial value, then changes; use WatchStream::from_changes to skip initial)
 let mut stream = WatchStream::new(watch_rx);
 while let Some(value) = stream.next().await {
     println!("updated: {value:?}");
+}
+
+// JoinSet → Stream of task JoinHandle results (`0.1.19+`)
+let mut tasks = tokio_stream::wrappers::JoinSetStream::new(join_set);
+while let Some(res) = tasks.next().await {
+    let output = res?;
 }
 
 // interval → Stream
@@ -195,7 +206,8 @@ let throttled = source_stream.throttle(Duration::from_millis(100));
 
 // Chunk — collect items into Vecs of up to N
 let chunks = source_stream.chunks_timeout(100, Duration::from_secs(1));
-// Yields Vec<Item> — either when 100 items collected or 1 second elapsed
+// Yields Vec<Item> — either when 100 items collected or 1 second elapsed;
+// call `chunks.into_remainder()` (`0.1.18+`) to recover buffered items on early stop.
 ```
 
 ## Cancel-Safe Streams

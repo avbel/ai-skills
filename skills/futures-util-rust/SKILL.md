@@ -5,13 +5,14 @@ description: Use when working with async combinators from futures-util — Strea
 
 # Futures-Util Rust
 
-Use these conventions for working with [`rust-lang/futures`](https://github.com/rust-lang/futures) `futures-util` crate. It provides combinators and utilities for `Future`s, `Stream`s, `Sink`s, and async I/O traits.
+Use these conventions for working with [`rust-lang/futures-rs`](https://github.com/rust-lang/futures-rs) `futures-util` crate. It provides combinators and utilities for `Future`s, `Stream`s, `Sink`s, and async I/O traits.
 
 ## Source Baseline
 
 - Prefer released docs from `docs.rs/futures-util`, crates.io, and the matching GitHub release.
-- Current stable: `futures-util 0.3.32`.
+- Current stable (checked Dec 2026): `futures-util 0.3.34` (MSRV `1.71`, bumped in `0.3.32`).
 - Part of the `futures` ecosystem (`futures-core`, `futures-util`, `futures-executor`, `futures-channel`, `futures-sink`).
+- Prefer std replacements over soft-deprecated macros (`0.3.32+`): use `std::task::ready!` instead of `futures_util::ready!`, and `std::pin::pin!` instead of `futures_util::pin_mut!`.
 
 ## Cargo.toml
 
@@ -108,7 +109,7 @@ while let Some(item) = stream.next().await {
 let doubled = stream.map(|x| x * 2);
 
 // Filter items
-let evens = stream.filter(|x| futures::future::ready(x % 2 == 0));
+let evens = stream.filter(|x| std::future::ready(x % 2 == 0));
 
 // Take first N
 let first_ten = stream.take(10);
@@ -227,16 +228,18 @@ while let Some(line) = lines.next().await {
 futures_util::io::copy(&mut reader, &mut writer).await?;
 ```
 
-Note: `futures-util` async I/O uses the `futures` 0.3 `AsyncRead/AsyncWrite` traits, **not** the `tokio` versions. Use `futures_util::compat` to bridge between them.
+Note: `futures-util` async I/O uses the `futures` 0.3 `AsyncRead`/`AsyncWrite` traits, **not** `tokio::io::AsyncRead`/`AsyncWrite`. Use `tokio_util::compat` to bridge between `futures` 0.3 and Tokio I/O traits.
 
-## Compat — Bridging futures and tokio
+## Compat — Bridging `futures-io` and `tokio::io`
+
+`futures_util::compat` (`Future01CompatExt` / `Stream01CompatExt`) is **only** for bridging legacy `futures 0.1` ↔ `0.3`. To bridge `futures 0.3` I/O traits with Tokio, use `tokio-util`'s `compat` feature:
 
 ```rust
-use futures_util::compat::Future01CompatExt;
-use futures_util::compat::Stream01CompatExt;
+// Cargo.toml: tokio-util = { version = "0.7", features = ["compat"] }
+use tokio_util::compat::{FuturesAsyncReadCompatExt, TokioAsyncReadCompatExt};
 
-// Convert a futures 0.3 future to a tokio-compatible one
-// Requires the "compat" feature
+let tokio_reader = futures_reader.compat();          // futures AsyncRead -> tokio AsyncRead
+let futures_writer = tokio_writer.compat_write();    // tokio AsyncWrite -> futures AsyncWrite
 ```
 
 ## Common Pitfalls
@@ -248,7 +251,7 @@ use futures_util::compat::Stream01CompatExt;
 | Blocking inside an async combinator | Use `spawn_blocking` for CPU work; keep combinator closures async |
 | `join` instead of `try_join` for fallible | Use `try_join` to short-circuit on first `Err` |
 | `select` dropping the loser silently | Handle `Either::Left`/`Right` and the remaining future |
-| Mixing tokio and futures async traits | Use `tokio_util::compat` or `futures_util::compat` to bridge |
+| Mixing tokio and futures async traits | Use `tokio_util::compat` (`compat` / `compat_write`) to bridge `tokio::io` ↔ `futures_util::io` |
 
 ## Review Checklist
 

@@ -9,9 +9,10 @@ Apply these conventions when working with Tokio in Rust projects.
 
 ## Version / Compatibility
 
-- Latest checked: Tokio `1.53.1` (2026-07-20), MSRV `1.71` from README/crates.io metadata.
-- Tokio `1.x` is stable, but MSRV may increase in minor releases. Use `tokio = "1"` for apps unless you intentionally pin.
-- If pinning a fixed minor, prefer an LTS line (`1.51.x` through March 2027; `1.47.x` through September 2026).
+- Latest checked (Dec 2026): Tokio `1.54.2` (2026-12-11), **MSRV `1.85`** (bumped in `1.54.0`); `tokio-util 0.7.20`, `tokio-stream 0.1.19`.
+- Tokio `1.x` is stable, but MSRV may increase in minor releases (rolling 6-month policy). Use `tokio = "1"` for apps unless you intentionally pin.
+- If pinning a fixed minor (or needing MSRV `1.71`), prefer an active LTS line: `1.53.x` (through **September 2027**, MSRV `1.71`) or `1.51.x` (through **March 2027**, MSRV `1.71`). `1.47.x` LTS ended September 2026.
+- Recent `1.53.3`–`1.54.2` API changes: `AsyncFd::register` / `register_with_interest` replace deprecated `AsyncFd::{new, with_interest, try_new, try_with_interest}`; `tokio::runtime::worker_index()` is stable; `watch::Receiver::is_closed()`, `Semaphore::blocking_acquire()`, and `fs::File::{set_times, set_modified}` added; `BufReader`/`BufStream`/`duplex` now panic on zero capacity.
 - Unstable features (`tracing`, `schedule-latency`, `io-uring`, `taskdump`) require both a Cargo feature and `--cfg tokio_unstable`; APIs may break in `1.x`.
 
 ## Patterns ✅
@@ -121,7 +122,7 @@ tokio = { version = "1", features = ["full"] }
 # Minimal practical set for network services. Add io-util, time, signal, fs as needed.
 # Use "full" while prototyping, then trim before release.
 # Note: io-std needed for stdin/stdout/stderr; process for async subprocesses.
-# Latest checked Tokio: 1.53.1; MSRV: Rust 1.71.
+# Latest checked Tokio: 1.54.2; MSRV: Rust 1.85 (use ~1.53 or ~1.51 LTS for MSRV 1.71).
 # Unstable features (tracing/schedule-latency/io-uring/taskdump) also need --cfg tokio_unstable.
 
 # Streams
@@ -437,10 +438,12 @@ async fn multi() { }
 // Mock time (requires test-util feature)
 #[tokio::test(start_paused = true)]
 async fn time_test() {
-    let start = tokio::time::Instant::now();
+    let real_start = std::time::Instant::now();
+    let virt_start = tokio::time::Instant::now();
     tokio::time::sleep(Duration::from_secs(60)).await;
-    // With start_paused, time stays frozen — the 60s sleep completes instantly
-    assert!(start.elapsed() < Duration::from_millis(100));
+    // Paused time auto-advances: 60s virtual time elapses almost instantly in wall time
+    assert!(virt_start.elapsed() >= Duration::from_secs(60));
+    assert!(real_start.elapsed() < Duration::from_millis(100));
 }
 ```
 
@@ -468,7 +471,7 @@ Tokio adds complexity (runtime, `Send` bounds, async color function). Don't reac
 | **Batch data processing** (ETL, CSV transform) | No concurrent I/O; sequential processing is clearer and faster. | `std::fs` + iterators. For parallelism: `rayon`. |
 | **Embedded / no-std / WASM (limited)** | Tokio runtime requires OS threads, allocator, full std. | `embassy` (embedded async), `futures::executor::block_on` (minimal). |
 | **Library code (not applications)** | Libraries should not pick a runtime — forces it on consumers. | Write runtime-agnostic code with `futures`, `async-trait`. Let the app choose runtime. |
-| **Heavy blocking I/O** (legacy DB drivers, C FFI) | Wrapping everything in `spawn_blocking` adds overhead and thread pool pressure. | `std::sync` + `crossbeam` channels, or `threadpool` crate. |
+| **Heavy blocking I/O** (legacy DB drivers, C FFI) | Wrapping everything in `spawn_blocking` adds overhead and thread pool pressure. | `std::thread::scope` / `rayon::ThreadPoolBuilder` + `crossbeam` channels (avoid unmaintained `threadpool`). |
 | **Real-time / low-latency** (games, audio, trading) | GC-like pauses from cooperative scheduling; unpredictable task wake-up latency. | `ringbuf` + dedicated OS threads. `pasts` for constrained async. |
 | **gRPC / Protobuf services** | `tonic` works with multiple runtimes but Tokio is common. If you need glommio/monoio, skip Tokio. | `tonic` can run on `glommio` or `monoio` runtimes. |
 | **File-heavy workloads** (bulk file I/O) | `tokio::fs` is just `spawn_blocking` underneath; adds indirection. | `std::fs` directly (or `spawn_blocking` + `std::fs` within Tokio apps). |

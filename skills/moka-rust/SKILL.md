@@ -10,9 +10,10 @@ Use these conventions for Rust in-memory caches built with `moka-rs/moka`.
 ## Source Baseline
 
 - Prefer released docs from `docs.rs/moka`, crates.io, and the matching GitHub release over older snippets.
-- Current docs.rs baseline checked for this skill: `moka 0.12.15`.
+- Current docs.rs baseline checked for this skill (Dec 2026): `moka 0.12.16`.
 - Moka provides thread-safe, concurrent in-memory caches inspired by Caffeine.
 - Current MSRV checked for `sync` and `future`: Rust `1.71.1`.
+- Prefer `moka >= 0.12.16`: `0.12.16` fixed an insert/remove race that could stall eviction permanently under `EvictionPolicy::lru()` and leak phantom capacity slots under default TinyLFU; `0.12.15` fixed re-inserting expired entries with custom `Expiry` (now invokes `expire_after_create` instead of `expire_after_update`); `0.12.14` fixed a race in `future::Cache::entry(...).and_compute_with(...)`.
 - At least one crate feature, `sync` or `future`, must be enabled.
 - Moka can bound caches by maximum entry count or total weighted size, supports TTL/TTI and per-entry expiration, and supports eviction listeners.
 - Moka returns cloned values from cache reads. Store `Arc<T>` when values are expensive to clone.
@@ -82,6 +83,7 @@ fn load_user(cache: &Cache<u64, Arc<User>>, id: u64) -> Arc<User> {
 - Concurrent `get_with` calls for the same absent key are coalesced into one init closure evaluation; other callers wait for the same result.
 - Use `try_get_with` for fallible loaders. Errors are not cached and are returned wrapped in `Arc<E>`.
 - Use `optionally_get_with` when a miss loader can legitimately decide not to cache anything.
+- Use `entry(key).and_compute_with(...)` (or `and_try_compute_with`) when you need atomic read-modify-write updates on a single key.
 
 ## Future Cache
 

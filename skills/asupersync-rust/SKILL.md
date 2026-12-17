@@ -9,11 +9,12 @@ Use these conventions for `Dicklesworthstone/asupersync`, a spec-first async run
 
 ## Source Baseline
 
-- Prefer the upstream repository and matching docs over old snippets: `https://github.com/Dicklesworthstone/asupersync`.
-- Baseline checked for this skill: upstream `main` at `bd6e0a3d`, package version `0.3.3`, Rust edition `2024`.
-- Asupersync is a `0.x` crate and its own `src/lib.rs` says public items should be treated as unstable unless documented otherwise.
-- Current core crate uses nightly-only Rust features such as `try_trait_v2`; do not present it as stable-toolchain drop-in code.
+- Prefer the upstream repository, docs.rs, and crates.io over old snippets: `https://github.com/Dicklesworthstone/asupersync`.
+- Baseline checked for this skill (Dec 2026): `asupersync 0.7.0` (all 10 workspace crates published on crates.io at `0.7.0`, including `asupersync-macros`, `asupersync-tokio-compat`, `asupersync-browser-core`, `frankenlab`), Rust edition `2024`.
+- Asupersync is a `0.x` crate and public items outside documented stable floors may still evolve across minor releases.
+- **Stable vs nightly:** default features now build on **stable Rust 1.95+**. The build script probes the compiler so `nightly-outcome-try` (enabling `?` on `Outcome` via `try_trait_v2`) activates automatically on nightly and deactivates on stable/beta.
 - Default builds include `proc-macros`; if default features are disabled, enable `proc-macros` for `scope!`, `spawn!`, `join!`, `join_all!`, and `race!`.
+- **Capability preservation (`0.5+`):** `Cx::set_current` preserves capability restrictions on a narrowed context instead of elevating back to ambient authority. Retain and install the original privileged `Cx` explicitly when broader authority is needed.
 
 ## When to Choose It
 
@@ -29,28 +30,28 @@ Do not treat Asupersync as a transparent Tokio executor replacement. Rewrite app
 
 ## Install
 
-For current upstream work, prefer the Git dependency until a release policy is clear:
+Depend on the published crates.io release (use git only when testing unreleased `main`):
 
 ```toml
 [dependencies]
-asupersync = { git = "https://github.com/Dicklesworthstone/asupersync" }
+asupersync = "0.7"
 ```
 
 If you need the macro DSL with default features disabled:
 
 ```toml
 [dependencies]
-asupersync = { git = "https://github.com/Dicklesworthstone/asupersync", default-features = false, features = ["proc-macros"] }
+asupersync = { version = "0.7", default-features = false, features = ["proc-macros"] }
 ```
 
 Use optional features intentionally:
 
-- `tracing-integration` for tracing hooks.
-- `debug-server` for runtime inspection server support.
-- `config-file` for TOML runtime configuration.
+- `http2-streaming` for bounded live HTTP/2 streaming ingress; native HTTP/1, HTTP/2, HTTP/3 (CONNECT tunnels), and scoped gRPC (`serve_http2_scoped`, `enable_reflection_rpc`) are available in `0.7`.
+- `tracing-integration` for tracing hooks; `runtime-metrics` for opt-in scheduler/timer counters.
+- `debug-server` for runtime inspection server support; `config-file` for TOML runtime configuration.
 - `tls`, `tls-native-roots`, and `tls-webpki-roots` for native TLS.
 - `sqlite`, `postgres`, `mysql`, and `kafka` only when the app needs those native integrations.
-- `compression` for HTTP response compression.
+- `wasm-runtime` / `wasm-browser-preview` for browser-targeted builds; `compression` for HTTP response compression.
 - `test-internals` only for tests that need private helpers; never require it for production users.
 
 ## Mental Model
@@ -283,7 +284,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-asupersync = { git = "https://github.com/Dicklesworthstone/asupersync" }
+asupersync = "0.7"
 ```
 
 ```rust

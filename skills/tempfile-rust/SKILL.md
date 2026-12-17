@@ -10,9 +10,10 @@ Use these conventions for managing temporary files and directories with [`Stebal
 ## Source Baseline
 
 - Prefer released docs from `docs.rs/tempfile`, crates.io, and the matching GitHub release.
-- Current stable: `tempfile 3.25`.
-- MSRV: 1.63.0.
-- Supported platforms: Linux, macOS, Windows, FreeBSD, Android, RedoxOS, WASI P1/P2.
+- Current stable (checked Dec 2026): `tempfile 3.27.0` (MSRV `1.63`).
+- Supported platforms: Linux, macOS, Windows, FreeBSD, Android, RedoxOS (including `NamedTempFile::persist` in `3.26+`), WASI P1/P2 (WASI P2 works out of the box without nightly in `3.24+`).
+- Default feature: `getrandom` (re-seeds RNG on repeated filename collisions to mitigate DoS; disable `default-features = false` only for libc-free targets without a `getrandom` backend).
+- Recent deprecations to respect: prefer `TempPath::try_from_path` over deprecated `TempPath::from_path` (`3.27.0`, safe across `set_current_dir`), `TempDir::keep()` over deprecated `TempDir::into_path()`, and `Builder::disable_cleanup(bool)` over deprecated `Builder::keep(bool)` (`3.20+`).
 
 ## Cargo.toml
 
@@ -21,7 +22,7 @@ Use these conventions for managing temporary files and directories with [`Stebal
 tempfile = "3"
 ```
 
-No features to enable. The crate works out of the box.
+Default features (`getrandom`) work out of the box on standard platforms.
 
 ## Choosing the Right Type
 
@@ -115,7 +116,7 @@ dir.close()?;
 ```
 
 - `dir.path()` returns `&Path` to the temporary directory.
-- Directory is recursively deleted on drop.
+- Directory is recursively deleted on drop unless `dir.keep()` (replaces deprecated `into_path()`) or `dir.disable_cleanup(true)` is called.
 - `dir.close()` returns `Result<()>` so you can detect cleanup failures.
 
 ## `SpooledTempFile` — In-Memory Buffer with Disk Overflow
@@ -139,8 +140,8 @@ tmp.read_to_string(&mut s)?;
 ```
 
 - `spooled_tempfile(max_size)` — creates in-memory buffer; spills to disk when data exceeds `max_size`.
-- `spooled_tempfile_in(max_size, dir)` — same but uses a specific directory for the backing file.
-- `is_rolled_over()` — checks if data has been written to disk.
+- `spooled_tempfile_in(max_size, dir)` / `SpooledTempFile::new_in(max_size, dir)` — spills to a specific directory (important on Linux where `/tmp` is often `tmpfs` in RAM).
+- `is_rolled_over()` — checks if data has been written to disk; `into_file()` rolls to disk and yields the underlying `std::fs::File`.
 - Useful for request/response bodies that are usually small but may be large.
 
 ## `Builder` — Custom Configuration
@@ -163,14 +164,17 @@ let tmp = Builder::new()
 let tmp = Builder::new()
     .prefix("myapp-")
     .rand_bytes(12)
-    .make_in("/var/data/tmp")?;
+    .tempfile_in("/var/data/tmp")?;
 ```
 
-- `.prefix("...")` — set filename prefix (default: `.tmp` or no prefix).
-- `.suffix("...")` — set filename suffix/extension.
-- `.rand_bytes(n)` — number of random bytes in filename (default: platform-dependent).
+- `.prefix("...")` — set filename prefix (default: `.tmp`).
+- `.suffix("...")` — set filename suffix/extension (or use `NamedTempFile::with_suffix(".json")`).
+- `.rand_bytes(n)` — number of random bytes in filename (default: 6).
+- `.permissions(perms)` — set explicit `std::fs::Permissions` on creation.
+- `.disable_cleanup(true)` — suppress delete-on-drop (replaces deprecated `Builder::keep(bool)`).
 - `.tempdir()` / `.tempdir_in(dir)` — create a temporary directory.
-- `.make()` / `.make_in(dir)` — create a named temp file.
+- `.tempfile()` / `.tempfile_in(dir)` — create a `NamedTempFile`.
+- `.make(|path| ...)` / `.make_in(dir, |path| ...)` — create a custom file-like resource at a unique temp path.
 
 ## Error Handling
 

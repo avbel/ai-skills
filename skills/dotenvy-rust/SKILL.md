@@ -10,9 +10,10 @@ Use these conventions for loading environment variables from `.env` files with [
 ## Source Baseline
 
 - Prefer released docs from `docs.rs/dotenvy`, crates.io, and the matching GitHub release.
-- Current stable: `dotenvy 0.15.7`.
+- Current stable (checked Dec 2026): `dotenvy 0.15.7`.
 - This is the successor to the abandoned `dotenv` crate. Use `dotenvy` instead.
 - MSRV: 1.56.1.
+- **Thread-safety / Rust 2024 warning:** `dotenvy` mutates the process environment (`std::env::set_var` is `unsafe` in Rust 2024 due to POSIX `setenv`/`getenv` races). Call `dotenv()` at the very start of synchronous `main()` **before** spawning threads or starting a multi-threaded Tokio runtime; if you need `.env` data after threads start, use `dotenv_iter()` / `from_filename_iter()` and store key-value pairs in a `HashMap`.
 
 ## Cargo.toml
 
@@ -39,7 +40,7 @@ fn main() {
 }
 ```
 
-- `dotenv()` returns `Result<()>` — use `.ok()` if `.env` is optional.
+- `dotenv()` and `from_filename()` return `dotenvy::Result<PathBuf>` (the loaded file path); `from_path()` and `from_read()` return `dotenvy::Result<()>`. Use `.ok()` if `.env` is optional.
 - Values from `.env` do **not** override existing environment variables by default.
 
 ### Import Behavior
@@ -216,11 +217,12 @@ match from_path("/etc/app/config.env") {
 }
 ```
 
-`dotenvy::Error` variants:
-- `.env` file not found
-- `.env` file has invalid Unicode
-- I/O errors reading the file
-- Duplicate keys (informational, not an error)
+`dotenvy::Error` variants (`0.15.7`):
+- `Error::Io(std::io::Error)` — `.env` file not found or unreadable (use `e.not_found()` helper to distinguish missing files from real I/O failures).
+- `Error::LineParse(String, usize)` — malformed line and character index.
+- `Error::EnvVar(std::env::VarError)` — invalid Unicode or missing variable when using `dotenvy::var()`.
+- `Error::NotSupported` — unsupported operation on target platform.
+- Duplicate keys in a file are not errors; the last occurrence wins.
 
 ## Testing with dotenvy
 
@@ -266,6 +268,7 @@ Consider using `shellexpand` or `envsubst` crates for complex substitution needs
 | Pitfall | Fix |
 |---------|-----|
 | Using `dotenv` crate instead of `dotenvy` | Replace `dotenv` with `dotenvy` in `Cargo.toml` — old crate is unmaintained |
+| Calling `dotenv()` inside `#[tokio::main]` (multi-threaded) | Mutates process env while worker threads may already exist; build the runtime manually after `dotenv()`, or load with `dotenv_iter()` into a map |
 | Calling `dotenv()` after `env::var()` | Load `.env` **first**, before any `env::var()` calls |
 | `.env` overriding production env vars | Use `dotenv()` (not `dotenv_override()`) in production |
 | Inline comments in `.env` | Avoid inline comments; they become part of the value |

@@ -11,7 +11,7 @@ description: Use when a Rust Tokio service has latency spikes, stalled tasks, st
 
 **Core principle:** it measures the *symptom* (scheduling latency on worker threads), then you read the captured stacks to find the *cause* (sync I/O, locks, compute on the runtime).
 
-Written in Rust. Dual-licensed MIT / Apache-2.0.
+Written in Rust. Dual-licensed MIT / Apache-2.0. Latest checked release (Dec 2026): `v0.5.3` (2026-04-20).
 
 ## When to Use
 
@@ -33,9 +33,13 @@ Do NOT use hud when:
 - Linux **5.8+**, x86_64 or aarch64, **root** (sudo).
 - Target app built with debug symbols + frame pointers, or symbol resolution degrades to hex/prefix guesses:
   ```toml
+  # Cargo.toml
   [profile.release]
   debug = true
-  force-frame-pointers = true
+  ```
+  ```bash
+  # Force frame pointers via RUSTFLAGS (or [build] rustflags in .cargo/config.toml)
+  RUSTFLAGS="-C force-frame-pointers=yes" cargo build --release
   ```
 - Don't `strip` the target binary.
 
@@ -127,6 +131,7 @@ CI gate example: fail the build if `B` event count exceeds a budget.
 | **tokio-console** | Precise per-task poll times, task/resource state, live task list | Requires `console-subscriber` instrumentation + `tokio_unstable` build; can't attach to an arbitrary running binary |
 | **Tokio `tokio_unstable` block detection** | Pinpoints the blocking call directly | Requires rebuild with `RUSTFLAGS=--cfg tokio_unstable` |
 | **perf + flamegraphs** | Broad CPU profiling, on-CPU hotspots, any language | Shows where CPU is spent, not *off-CPU* worker starvation; manual interpretation; doesn't understand Tokio workers |
+| **`hotpath-rust`** | Function timing/allocs, channel/SQL/HTTP tracing, Tokio runtime metrics, live TUI/MCP | Requires compile-time instrumentation + rebuild, but works on macOS/Linux without root eBPF |
 
 ### Why pick hud (pros)
 - **Zero instrumentation / zero rebuild to attach** — the only one here you can point at a process you didn't compile specially. Huge for prod incidents.
@@ -151,7 +156,7 @@ CI gate example: fail the build if `B` event count exceeds a budget.
 | `workers: 0` | Custom thread names. Check `ps -T -p <PID>`; pass `--workers <prefix>`; debug with `RUST_LOG=info`. App must be doing Tokio work during the 500ms stack-discovery window. |
 | No events, `workers: N` ok | App idle (generate load), threshold too high (`--threshold 1`), or multiple process matches (use `--pid`). |
 | `<unknown>` / hex names, Debug % amber | Missing DWARF. Add `debug = true`, rebuild; don't `strip`; or point `--target /path/to/binary`. |
-| Only 1–2 stack frames | Add `force-frame-pointers = true`, rebuild. |
+| Only 1–2 stack frames | Rebuild with `RUSTFLAGS="-C force-frame-pointers=yes"`. |
 | `BPF program verification failed` | Kernel <5.8 or no BTF/ring buffer. `uname -r`. |
 | Garbled TUI | Use a modern terminal, or run `--headless --export`. |
 | Permission denied | Run with `sudo`. |

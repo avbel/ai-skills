@@ -113,7 +113,7 @@ print(json.dumps({
     "dependencies": {
         "runtime": "tokio = { version = \"1\", features = [\"macros\", \"rt-multi-thread\", \"net\", \"signal\"] }",
         "web": "axum = \"0.8\"",
-        "testing_or_middleware": ["tower = \"0.5\"", "tower-http = { version = \"0.6\", features = [\"trace\", \"timeout\"] }"]
+        "testing_or_middleware": ["tower = \"0.5\"", "tower-http = { version = \"0.7\", features = [\"trace\", \"timeout\"] }"]
     },
     "snippet": snippet,
     "reminders": [
