@@ -42,8 +42,8 @@ insert.end().await?;                              // one large insert, not row-b
 ```
 
 ### Node.js
-- **`@clickhouse/client`** — the official Node client (HTTP/HTTPS). Streaming inserts/selects, multiple formats (`JSONEachRow`, `CSV`, RowBinary via streams), compression, abort signals, connection settings. Use `insert({ table, values, format })` with arrays/streams.
-- **`@clickhouse/client-web`** — official browser/edge build (fetch-based) for Cloudflare Workers, Deno, browsers.
+- **`@clickhouse/client`** (`1.26.0`, December 2026; requires **Node.js `>=22`**) — the official Node client (HTTP/HTTPS). Streaming inserts/selects, multiple formats (`JSONEachRow`, `CSV`, RowBinary via `@clickhouse/rowbinary`), compression (gzip/brotli/zstd on Node 22.15+), abort signals, connection settings. Since 1.25.0, `query()` passes `format` via the `default_format` setting instead of appending `FORMAT` to SQL. Use `insert({ table, values, format })` with arrays/streams.
+- **`@clickhouse/client-web`** (`1.26.0`) — official browser/edge build (fetch-based) for Cloudflare Workers, Deno, browsers.
 
 ```js
 import {createClient} from '@clickhouse/client';

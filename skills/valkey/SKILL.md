@@ -17,6 +17,8 @@ Valkey is an open-source (BSD-3-Clause), high-performance in-memory key-value da
   - **8.0** — async I/O threading; dual-channel replication; experimental Valkey-over-RDMA.
   - **8.1** — new hashtable (~20 bytes/key less memory, ~30 with TTL), iterator prefetching, TLS-negotiation offload to I/O threads, lower fork copy-on-write overhead.
   - **9.0** — hash field expiration (`HEXPIRE` family), numbered logical DBs in cluster mode, atomic slot migration.
+  - **9.1** — incremental page release during rehashing (lower latency spikes).
+  - **9.2** (`9.2.2` as of December 2026) — `DELEX` conditional delete (`IFEQ`/`IFNE`), `XACKDEL`/`XDELEX` stream ack+delete, ACL roles (`ACL SETROLE`), Zstd streaming compression for RDB persistence/replication, `maxmemory-scripts`.
 - **Feature divergence from Redis 8.x:** Redis moved JSON, time-series, probabilistic structures, and native vector sets into its core. Valkey keeps the core lean and ships those as **separate official modules**: `valkey-json`, `valkey-bloom`, `valkey-search` (vector/secondary index), `valkey-ldap`. If a project needs JSON documents or vector search, confirm the corresponding module is loaded — it is not built in.
 - **Lua difference:** Valkey exposes a `server` global in scripts alongside the Redis-compatible `redis` global (identical API). Prefer `server.*` in new Valkey-only scripts; use `redis.*` for portability.
 
@@ -46,9 +48,9 @@ let token: Option<String> = conn.get("session:42").await?;
 ```
 
 ### Node.js
-- **`@valkey/valkey-glide`** — the **official** Valkey client. Rust core with a thin Node binding; cluster-aware topology tracking, robust reconnection, consistent cross-language API. Prefer for new production projects, especially cluster deployments. Has an ioredis migration guide.
-- **`iovalkey`** — community fork of `ioredis` (MIT). Drop-in: change `import Redis from 'ioredis'` to `import Redis from 'iovalkey'`. Good when you have existing ioredis code.
-- **`redis` (node-redis)** and **`ioredis`** — original Redis clients; work unchanged against Valkey ≤ 7.2 features.
+- **`@valkey/valkey-glide`** (`2.7.0`, December 2026, Node.js `>=20`) — the **official** Valkey client. Rust core with a thin Node binding; cluster-aware topology tracking, robust reconnection, consistent cross-language API. Prefer for new production projects, especially cluster deployments. Has an ioredis migration guide.
+- **`iovalkey`** (`0.4.0`) — community fork of `ioredis` (MIT). Drop-in: change `import Redis from 'ioredis'` to `import Redis from 'iovalkey'`. Good when you have existing ioredis code.
+- **`redis` (node-redis, `6.4.0`, Node.js `>=20`)** and **`ioredis`** — original Redis clients; work unchanged against Valkey ≤ 7.2 features.
 
 ```js
 import {GlideClient, TimeUnit} from '@valkey/valkey-glide';
@@ -92,7 +94,7 @@ end
 
 - **Cache-aside (lazy loading):** `GET` → on miss, load from source, `SET key val EX ttl`. Add **random jitter to TTLs** to prevent synchronized expiry (thundering herd / cache stampede).
 - **Atomic counters / rate limiting:** `INCR` + `EXPIRE` (fixed window). For smoother limits use a sliding-window `ZSET` (score = timestamp, trim with `ZREMRANGEBYSCORE`) or a token bucket implemented in one Lua script for atomicity.
-- **Distributed lock:** acquire with `SET lock token NX PX ttl`; release with the compare-and-delete Lua above (never a bare `DEL` — you might delete someone else's lock). Understand Redlock's limitations before relying on locks for correctness across nodes.
+- **Distributed lock:** acquire with `SET lock token NX PX ttl`; release with `DELEX lock IFEQ token` on Valkey 9.2+ or the compare-and-delete Lua above on older servers (never a bare `DEL` — you might delete someone else's lock). Understand Redlock's limitations before relying on locks for correctness across nodes.
 - **Queues / streams:** prefer **Streams** (`XADD` + consumer groups `XREADGROUP`/`XACK`) over `LPUSH`/`BRPOP` lists when you need acknowledgements, replay, or multiple consumers.
 - **Leaderboards / time-ordered data:** sorted sets (`ZADD`, `ZRANGE ... REV`, `ZRANGEBYSCORE`).
 - **Session / object fields with independent TTLs:** hashes + `HEXPIRE` (9.0+) instead of many top-level keys.
@@ -129,6 +131,7 @@ end
 | Iterate keyspace | `SCAN 0 MATCH "user:*" COUNT 100` |
 | Async big delete | `UNLINK k` |
 | Hash field TTL (9.0+) | `HEXPIRE k 60 FIELDS 1 f` / `HSETEX` / `HGETEX` |
+| Conditional delete (9.2+) | `DELEX lock IFEQ token` |
 | Atomic multi-step | Lua `EVALSHA` / `FCALL` / `MULTI`+`EXEC` |
 | Stream consume | `XADD`, `XREADGROUP`, `XACK` |
 | Inspect slow ops | `SLOWLOG GET 25` |
@@ -137,7 +140,7 @@ end
 ## Local Development
 
 ```bash
-docker run --rm -p 6379:6379 valkey/valkey:8.1
+docker run --rm -p 6379:6379 valkey/valkey:9.2
 valkey-cli ping   # PONG   (redis-cli also works)
 ```
 

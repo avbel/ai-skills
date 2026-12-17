@@ -5,13 +5,13 @@ description: Vite+ setup, migration, Oxlint, Oxfmt, Vitest, builds, and CI for J
 
 # Vite+
 
-Vite+ brings Vite, Vitest, Oxlint, Oxfmt, tsdown, and Vite Task into the `vp` CLI. Check the installed `vite-plus` version and its command help before applying guidance from newer docs.
+Vite+ (`1.11.0` as of December 2026; bundling Vite 8.4, Vitest 5.1, Oxlint 1.98, Oxfmt 0.83, Rolldown 1.5, tsdown, and Vite Task) brings the toolchain into the `vp` CLI. Check the installed `vite-plus` version and its command help before applying guidance from newer docs.
 
 ## How It Works
 
 1. Inspect the workspace root, `package.json`, lockfile, CI scripts, and `vite.config.*`. Look for a `vite-plus` dependency, `vp` in project scripts, and `defineConfig` imported from `vite-plus`. A plain Vite config or a globally installed `vp` alone does not establish project adoption.
 2. For an existing Vite+ project, use the pinned toolchain and keep the package manager and project scripts. With the project-local CLI, run commands through the package manager, for example `pnpm exec vp check`. The global CLI is optional.
-3. For a new project, check the chosen release's Node.js support, then scaffold non-interactively into a new directory: `pnpm dlx --package=vite-plus@<version> vp create vite:application --directory <dir> --package-manager pnpm --no-interactive` (templates: `vite:application`, `vite:library`, `vite:monorepo`; with a global CLI, `vp create ...`). It installs dependencies. When no built-in template fits, use the framework's own initializer, then `vp migrate`.
+3. For a new project, check the chosen release's Node.js support (`^22.18.0 || ^24.11.0 || >=26.0.0` in 1.11.0), then scaffold non-interactively into a new directory: `pnpm dlx --package=vite-plus@<version> vp create vite:application --directory <dir> --package-manager pnpm --no-interactive` (templates: `vite:application`, `vite:library`, `vite:monorepo`; pass `--keep-existing` when adding to a directory that already has files, or `--transition` to re-apply a generator). It installs dependencies. When no built-in template fits, use the framework's own initializer, then `vp migrate`.
 4. For an existing project that is adopting Vite+, follow the migration workflow below. For routine edits, use its current toolchain.
 
 ## Commands
@@ -26,7 +26,7 @@ Vite+ brings Vite, Vitest, Oxlint, Oxfmt, tsdown, and Vite Task into the `vp` CL
 | Serve or build a Vite application | `vp dev` or `vp build` |
 | Build a library with tsdown | `vp pack` |
 
-Use a project script when it wraps required setup or additional checks. For example, `vp test` invokes Vitest directly and `vp run test` invokes the project's task. Use `vite-plus/test` for test API imports, and check the migration rules before changing browser-mode subpaths or module augmentations. Put test config in the `test` block of `vite.config.ts`; do not add a `vitest.config.ts`. Use the `vitest-js` skill for test patterns, and verify APIs against the bundled Vitest (`vp toolchain vitest`): current Vite+ releases bundle Vitest 5, while `vitest-js` targets Vitest 4.
+Use a project script when it wraps required setup or additional checks. For example, `vp test` invokes Vitest directly and `vp run test` invokes the project's task (`vp run` supports `--no-bail` and `--if-present` in 1.11+). Use `vite-plus/test` for test API imports, and check the migration rules before changing browser-mode subpaths or module augmentations. Put test config in the `test` block of `vite.config.ts`; do not add a `vitest.config.ts`. Use the `vitest-js` skill for Vitest 5 test patterns, and verify bundled versions with `vp toolchain vitest`. Since 1.10.0, `vp check`, `vp pack`, `vp run`, and `vp staged` read plain config settings without invoking Vite plugin hooks.
 
 ## Oxlint and Oxfmt
 

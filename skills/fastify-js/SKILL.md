@@ -8,8 +8,8 @@ description: Fastify 5 web application conventions — plugin encapsulation, rou
 Apply these conventions when working with Fastify code in node.js projects.
 
 ## Server Setup
-- Fastify 5 targets Node.js 20+. Do not write guidance that assumes Node 18 compatibility for new Fastify 5 apps.
-- Current Fastify 5 stable is 5.12.1; keep production apps on at least 5.12.1 for the August 2026 security fixes.
+- Fastify 5 targets Node.js 20+ (use maintained LTS lines: Node 22, 24, or Active LTS 26). Do not write guidance that assumes Node 18 compatibility for new Fastify 5 apps.
+- Current Fastify 5 stable is `5.12.10` (December 2026; Fastify 6 is in `6.0.0-alpha.x`). Keep production apps on at least `5.12.9` for the December 2026 security fixes (early client disconnect auth bypass in async hooks, tiny body chunk memory amplification DoS, `handlerTimeout` uncaught exception DoS, and `$id` header validation bypass).
 - Create the Fastify instance with explicit options: `logger: true` (or Pino config object), `loggerInstance` for an existing Pino-compatible logger, `trustProxy` when behind a reverse proxy.
 - Set `requestTimeout` when exposed without a reverse proxy; use `handlerTimeout` for application-level route lifecycle timeouts and pass `request.signal` into cancellable work.
 - For custom request-log behavior or request-id log labels, prefer `logController: new LogController(...)`; top-level `disableRequestLogging` and `requestIdLogLabel` are deprecated for removal in Fastify 6.

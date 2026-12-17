@@ -5,7 +5,13 @@ description: Postgres.js (porsager/postgres) conventions — tagged template que
 
 # Postgres.js
 
-Apply these conventions when working with postgres.js (`postgres` package from `porsager/postgres`, current stable 3.4.x) in Node.js, Bun, Deno, or Cloudflare Workers projects.
+Apply these conventions when working with postgres.js (`postgres` package from `porsager/postgres`, current stable `4.3.0` as of December 2026; v3.4.x in maintenance) in Node.js (18+), Bun, Deno, or Cloudflare Workers projects.
+
+## Postgres.js 4.x Changes (vs v3)
+- v4 rewrote the pool, connection, protocol, startup, and socket layers while keeping the public query/transaction/cursor/COPY/listen/subscribe API largely intact.
+- **`infer: false` is now the default:** Postgres.js sends `Date`, `boolean`, `Buffer`, `bigint`, and arrays of these without client-side OIDs so the server decides parameter types. Outside UTC, a `Date` written to `timestamp`/`date` is treated as UTC (not session local time) and `timestamp` reads back as UTC; untyped expressions (`date_trunc('day', ${date})`, `${date} + interval '1 day'`, `${big} + 1`) now require explicit SQL casts (`${date}::timestamptz`, `${n}::int8`). Pass `infer: true` only when migrating legacy v3 behavior.
+- **Security (also backported to v3):** NUL bytes in connection parameters, queries, or identifiers reject with `NUL_CHARACTER`; columns named `__proto__` are own properties (no prototype pollution).
+- **4.3.0 additions:** `sql.listen(channel, handler, onlisten, onerror)` accepts an `onerror` callback for missed-notification visibility (and `onclose` receives the error as its second arg); URL query params `user`, `password`, and `dbname` follow libpq precedence.
 
 ## Connection Setup
 - Create the connection with `postgres(url, options)` or `postgres(options)`.
@@ -29,7 +35,7 @@ Apply these conventions when working with postgres.js (`postgres` package from `
 ## TypeScript
 - Use generic type parameters for results: `` sql<User[]>`select * from users` ``.
 - Destructure with optionals for single-row queries: `` const [user]: [User?] = await sql`select * from users where id = ${id}` ``.
-- Avoid `postgres@3.4.8` in TypeScript projects using transactions — it regressed `TransactionSql` call signatures (`TS2349` inside `sql.begin`). Use `3.4.9` or newer.
+- Avoid legacy `postgres@3.4.8` in TypeScript projects using transactions — it regressed `TransactionSql` call signatures (`TS2349` inside `sql.begin`); fixed in `3.4.9+` and `4.x`.
 
 ## Dynamic Queries
 - **Column selection:** `` sql`select ${sql(columns)} from users` ``.
@@ -66,7 +72,7 @@ Apply these conventions when working with postgres.js (`postgres` package from `
 
 ## Listen / Notify
 - Listen: `` await sql.listen('channel', (payload) => { ... }) ``.
-- With reconnect init: `` await sql.listen('channel', handler, onConnect) ``.
+- With reconnect & error callbacks (4.3+): `` await sql.listen('channel', handler, onListen, onError) ``.
 - Notify: `` await sql.notify('channel', JSON.stringify(data)) ``.
 
 ## Real-time Subscriptions (Logical Replication)
@@ -166,7 +172,7 @@ Apply these conventions when working with postgres.js (`postgres` package from `
 ## Error Handling
 - Errors throw on the specific query that caused them — never globally.
 - Error properties `error.query` and `error.parameters` are non-enumerable to prevent leaking in logs.
-- Known error codes: `UNSAFE_TRANSACTION`, `UNDEFINED_VALUE`, `MAX_PARAMETERS_EXCEEDED`, `CONNECTION_CLOSED`, `CONNECTION_ENDED`, `CONNECTION_DESTROYED`, `CONNECT_TIMEOUT`.
+- Known error codes: `NUL_CHARACTER`, `UNSAFE_TRANSACTION`, `UNDEFINED_VALUE`, `MAX_PARAMETERS_EXCEEDED`, `CONNECTION_CLOSED`, `CONNECTION_ENDED`, `CONNECTION_DESTROYED`, `CONNECT_TIMEOUT`.
 
 ## Query Cancellation
 - Execute and capture: `const query = sql`...`.execute()`.

@@ -49,15 +49,14 @@ let v = db.get(b"user:1")?;                 // Option<Vec<u8>>
 ```
 
 ### Node.js
-- **`classic-level`** — the maintained Level-ecosystem store (LevelDB under the hood). For RocksDB specifically, the abstract-level RocksDB backends (`rocksdb` / older `level-rocksdb`) expose the same `abstract-level` API (`get`/`put`/`batch`/iterators/sublevels).
-- **`@harperfast/rocksdb-js`** — newer native C++ binding with a TypeScript API, full transaction support, lazy range iterators, and prebuilt binaries for major platforms. Prefer it when you need transactions and modern TS ergonomics.
+- **`classic-level`** (`3.0.0`, Node.js `>=18`) — the maintained Level-ecosystem store (LevelDB under the hood). For RocksDB specifically, the abstract-level RocksDB backends (`rocksdb` / older `level-rocksdb`) expose the same `abstract-level` API (`get`/`put`/`batch`/iterators/sublevels).
+- **`@harperfast/rocksdb-js`** (`2.16.1`, December 2026; requires **Node.js `^22.18.0 || >=24.0.0`**) — native C++ binding with a TypeScript API, optimistic and pessimistic transactions, lazy range iterators (`getRange`), observable background errors, and prebuilt binaries for major platforms. Prefer it when you need transactions and modern TS ergonomics.
 - Bindings are native add-ons — confirm prebuilt binaries exist for your platform/Node version, or expect a source build (node-gyp + a C++ toolchain).
 
 ```js
-import {RocksDB} from '@harperfast/rocksdb-js';
+import {RocksDatabase} from '@harperfast/rocksdb-js';
 
-const db = new RocksDB('/data/state');
-await db.open();
+const db = RocksDatabase.open('/data/state');
 await db.put('user:1', 'alice');
 const value = await db.get('user:1');
 await db.close();

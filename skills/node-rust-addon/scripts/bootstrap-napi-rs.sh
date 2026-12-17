@@ -20,7 +20,7 @@ cat > "$project_name/package.json" <<'JSON'
     "build:debug": "napi build"
   },
   "devDependencies": {
-    "@napi-rs/cli": "^3.6.0"
+    "@napi-rs/cli": "^3.12.0"
   },
   "napi": {
     "name": "native_addon",

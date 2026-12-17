@@ -5,7 +5,7 @@ description: Use when configuring Biome for JavaScript or TypeScript projects, e
 
 # Biome JS/TS
 
-Use Biome as the single fast formatter, linter, import organizer, and safe-fix runner for JavaScript and TypeScript projects. The target style is XO-strict where Biome can express it, with explicit notes for XO rules Biome cannot fully replace.
+Use Biome (`@biomejs/biome` 2.6.x; `2.6.11` as of December 2026) as the single fast formatter, linter, import organizer, and safe-fix runner for JavaScript and TypeScript projects. The target style is XO-strict where Biome can express it, with explicit notes for XO rules Biome cannot fully replace.
 
 Use this workflow when the project uses Biome or explicitly chooses it. For the default toolchain recommendation in new projects, follow `js-conventions`. See `vite-plus` for configuring Oxlint and Oxfmt through Vite+.
 
@@ -30,7 +30,7 @@ Use this workflow when the project uses Biome or explicitly chooses it. For the 
    }
    ```
 4. Keep `tsc --noEmit` in CI for semantic TypeScript checks. Biome replaces many XO/ESLint/Prettier checks, but it is not a full type-aware TypeScript checker.
-5. After edits, run `pnpm lint:fix`, then `pnpm lint`, then project tests.
+5. After edits, run `pnpm lint:fix`, then `pnpm lint`, then project tests. Pass `--reporter=concise` (Biome 2.5+) when compact one-line-per-diagnostic CLI or CI output is preferred.
 
 For snippet generation, run:
 
@@ -211,7 +211,7 @@ Use this map when replacing XO:
 
 Known gaps:
 
-- Biome does not fully replace type-aware rules such as `no-floating-promises`, `no-misused-promises`, or exhaustive switch checks. Keep `tsc --noEmit`; keep a small ESLint/XO layer only if the project truly needs those semantic rules.
+- Biome's type-inference rules (such as `nursery/noFloatingPromises`) remain experimental and do not fully replace `no-floating-promises`, `no-misused-promises`, or exhaustive switch checks. Keep `tsc --noEmit`; keep a small ESLint/XO layer only if the project truly needs stable type-aware lint rules.
 - Biome does not implement every Unicorn rule. Prefer explicit Biome rules plus project conventions instead of inventing broad suppressions.
 - Biome unsafe fixes may change behavior. Do not apply `--unsafe` automatically in save hooks or CI.
 

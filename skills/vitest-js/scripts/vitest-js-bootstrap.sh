@@ -115,14 +115,15 @@ export default defineConfig({
 });'
     ;;
   browser)
-    install='pnpm add -D vitest @vitest/browser playwright'
+    install='pnpm add -D vitest @vitest/browser-playwright'
     snippet='import { defineConfig } from '"'"'vitest/config'"'"';
+import { playwright } from '"'"'@vitest/browser-playwright'"'"';
 
 export default defineConfig({
   test: {
     browser: {
       enabled: true,
-      provider: { name: '"'"'playwright'"'"' },
+      provider: playwright(),
       instances: [{ browser: '"'"'chromium'"'"' }],
       headless: true,
     },

@@ -14,7 +14,7 @@ case "$scenario" in
     "ci": "biome ci ."
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.3.11"
+    "@biomejs/biome": "^2.6.11"
   }
 }'
     biome_jsonc='{

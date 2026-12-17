@@ -8,9 +8,9 @@ description: Pino logger conventions — log levels, child loggers, serializers,
 Apply these conventions when working with pino logging code.
 
 ## Compatibility
-- Current stable checked: Pino `10.3.1`.
+- Current stable checked (December 2026): Pino `10.4.0`, `pino-pretty` `13.2.0`, `pino-http` `11.0.0` (updated for Pino 10).
 - Pino 10 dropped Node.js 18 support. For Node.js 18 applications, stay on the Pino 9 line unless the runtime can be upgraded.
-- Official runtimes are Node.js, Bare, and Pear; browser usage has a separate API surface. Bundlers must emit Pino worker/transport support files separately.
+- Official runtimes are Node.js, Bare, and Pear; browser usage has a separate API surface (browser redaction support was added in `10.4.0`). Bundlers must emit Pino worker/transport support files separately.
 
 ## Logger Creation
 - Create with `pino(options, destination)`. Both arguments are optional.
@@ -72,7 +72,7 @@ Apply these conventions when working with pino logging code.
 - Transport worker threads are named for easier identification in diagnostics and profilers.
 - Single `target` or single `pipeline`: only `logger.level` filters logs; a `transport.level` is not applied.
 - Multiple `targets`: `logger.level` is the first gate, then each `targets[i].level` filters again; missing target levels default to `info`.
-- With multiple `targets`, keep the numeric `level` field intact. Do not use `formatters.level` to rename `level` or convert it to a string before routing; transform level labels in a pipeline/custom transport after routing.
+- With multiple `targets`, keep the numeric `level` field intact. Do not use `formatters.level` to rename `level` or convert it to a string before routing (Pino `10.4.0+` warns on incompatible `formatters.level` with multi-target transports); transform level labels in a pipeline/custom transport after routing.
 - For synchronous transport writes, pass `sync: true` to the transport options; this trades throughput for lower loss risk.
 - Pino sanitizes invalid `NODE_OPTIONS` preloads for transport workers, but avoid initializing transports in recursive preload paths unless tested.
 
@@ -93,7 +93,7 @@ Apply these conventions when working with pino logging code.
   ```
 - Always implement `close()` to prevent log loss on shutdown.
 - Transport files must be ESM (`.mjs`) or CommonJS — referenced by path or package name.
-- TypeScript transports are supported on Node.js 22.6+ type stripping. Prefer `.mts`; Node.js 22.6–22.17 needs `--experimental-strip-types`, while Node.js 22.18+ and 24+ enable type stripping by default.
+- TypeScript transports are supported on Node.js 22.6+ type stripping. Prefer `.mts`; Node.js 22.6–22.17 needs `--experimental-strip-types`, while Node.js 22.18+, 24+, and 26+ enable type stripping by default.
 
 ## Destinations
 - `pino.destination(path)` — creates a high-throughput SonicBoom destination for file output.
@@ -138,7 +138,7 @@ Apply these conventions when working with pino logging code.
 - Subscribe to Node diagnostics/tracing channel events `tracing:pino_asJson:start` and `tracing:pino_asJson:end` only for library-level instrumentation; they expose serialization arguments/results and can be high volume.
 
 ## Browser API
-- Browser Pino writes to `console` by default and has a separate API surface from Node destinations/transports.
+- Browser Pino writes to `console` by default and has a separate API surface from Node destinations/transports. Redaction (`redact`) is supported in the browser build as of Pino `10.4.0`.
 - Browser serializers are ignored unless `browser.serialize` is enabled; `serialize: true` or an array also enables the standard error serializer unless `!stdSerializers.err` is included.
 - `browser.reportCaller: true` surfaces a best-effort user callsite by parsing `Error` stacks. Treat it as debugging aid only; stack formats vary and DevTools clickable locations still point at Pino internals.
 

@@ -12,17 +12,17 @@ Primary source: OpenTelemetry JavaScript docs at `https://opentelemetry.io/docs/
 ## First Checks
 
 1. Identify module/runtime shape: CommonJS vs ESM, TypeScript runner (`tsx`, compiled JS, ts-node), package manager, Node version, and app entrypoint.
-2. The OTel JS SDK 2.x line (current stable `2.10.0`; `@opentelemetry/sdk-node` ≥ 0.200, currently `0.221.0`; `@opentelemetry/auto-instrumentations-node` currently `0.79.0`) requires Node `^18.19.0 || >=20.6.0`. Older Node 14/16/18.0–18.18 are unsupported — verify the runtime before debugging missing spans. CI now also builds on Node 26, but Node 26 is not yet an officially supported runtime.
+2. The **OTel JS SDK 3.x** line (current stable `3.2.0`; `@opentelemetry/sdk-node` and OTLP exporters `0.303.0`; `@opentelemetry/auto-instrumentations-node` `0.85.0`; `@opentelemetry/api` `1.10.0`; `@opentelemetry/semantic-conventions` `1.45.0`, December 2026) requires **Node.js `>=22.15.0`** (Node 18 and 20 support was dropped in SDK 3.0). SDK 3.x ships dual CJS/ESM packages with explicit `exports` maps. Projects staying on SDK 2.x must keep `@opentelemetry/api` on `1.9.x`.
 3. Check whether instrumentation must run before any app imports. It almost always should.
 4. Prefer existing project logging/config/env conventions over inventing new wrappers.
 5. Keep production exporter endpoints, headers, and sampling in environment variables unless the repo already centralizes them in config code.
 
 ## Dependencies
 
-Core Node SDK setup:
+Core Node SDK setup (SDK 3.x replaced `@opentelemetry/sdk-trace-node`, `sdk-trace-base`, and `sdk-trace-web` with the unified `@opentelemetry/sdk-trace` package):
 
 ```bash
-pnpm add @opentelemetry/api @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node @opentelemetry/sdk-metrics @opentelemetry/sdk-trace-node
+pnpm add @opentelemetry/api @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node @opentelemetry/sdk-metrics @opentelemetry/sdk-trace
 ```
 
 For OTLP export to a collector/backend:
@@ -54,7 +54,7 @@ import {
   ConsoleMetricExporter,
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics';
-import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node';
+import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace';
 import {
   ATTR_SERVICE_NAME,
   ATTR_SERVICE_VERSION,
@@ -68,9 +68,11 @@ const sdk = new NodeSDK({
     [ATTR_SERVICE_VERSION]: '0.1.0',
   }),
   traceExporter: new ConsoleSpanExporter(),
-  metricReader: new PeriodicExportingMetricReader({
-    exporter: new ConsoleMetricExporter(),
-  }),
+  metricReaders: [
+    new PeriodicExportingMetricReader({
+      exporter: new ConsoleMetricExporter(),
+    }),
+  ],
   instrumentations: [getNodeAutoInstrumentations()],
 });
 
@@ -141,9 +143,11 @@ import { NodeSDK } from '@opentelemetry/sdk-node';
 
 const sdk = new NodeSDK({
   traceExporter: new OTLPTraceExporter(),
-  metricReader: new PeriodicExportingMetricReader({
-    exporter: new OTLPMetricExporter(),
-  }),
+  metricReaders: [
+    new PeriodicExportingMetricReader({
+      exporter: new OTLPMetricExporter(),
+    }),
+  ],
 });
 ```
 
@@ -225,7 +229,7 @@ Use counters for monotonic counts, histograms for durations/sizes, and observabl
 
 ## Logs
 
-OpenTelemetry JavaScript logs are still less mature than traces and metrics. Do not add an OTel log pipeline unless the user asks for it or the project already has one. For Node services using Pino or another logger, prefer adding trace/span IDs to structured logs and exporting logs through the existing logging pipeline.
+OTel JS Logs stabilized in SDK 3.0 (October 2026): `@opentelemetry/sdk-logs` is now `3.x`, and the `@opentelemetry/api-logs` package was removed and folded into `@opentelemetry/api@1.10.0` (`import { logs, SeverityNumber } from '@opentelemetry/api'`). Configure `logRecordProcessors: [...]` (plural array in SDK 3.x) on `NodeSDK` when an OTel log pipeline is needed. Even so, do not add an OTel log pipeline unless the user asks for it or the project already uses one — for Node services using Pino, correlating `trace_id`/`span_id` on structured logs and shipping via the existing log pipeline remains the lighter default.
 
 ## Resources
 
@@ -242,7 +246,7 @@ The Node SDK detects process and runtime resources by default and reads `OTEL_RE
 
 HTTP and common framework/client instrumentation usually propagates trace context automatically. Only use manual propagation for custom protocols, queues without supported instrumentation, or hand-rolled transports. In those cases, use the OpenTelemetry propagation API to inject and extract context rather than creating ad hoc trace headers.
 
-Prefer W3C `tracecontext` (the default). The Jaeger propagator (`@opentelemetry/propagator-jaeger`) is formally deprecated as of stable `2.10.0` / experimental `0.221.0` — selecting it via `OTEL_PROPAGATORS` or declarative config now emits a deprecation warning, and the package will be removed in JS SDK 3.x (planned for ~September 2026).
+Prefer W3C `tracecontext` (the default). `@opentelemetry/propagator-jaeger` and `@opentelemetry/exporter-jaeger` were removed in JS SDK 3.0; `OTEL_PROPAGATORS=jaeger` is no longer recognized. Core SDK 3.2+ also enforces `traceparent` (256-char), `tracestate` (2048-char), and `baggage` (180-entry / 8192-byte) parse limits and caps nested attribute depth at 64 levels.
 
 ## Sampling
 
@@ -261,7 +265,7 @@ Use code-level samplers only when the repo already keeps telemetry policy in cod
 - First prove the SDK runs with console exporters, then switch to OTLP.
 - If manual spans export but auto spans do not, check startup order and supported library versions.
 - If no spans appear, look for app/framework imports that run before instrumentation preload.
-- If metrics do not export, verify a `metricReader` is configured.
+- If metrics do not export, verify `metricReaders` (plural array in SDK 3.x; singular `metricReader`, `spanProcessor`, and `logRecordProcessor` were removed) is configured.
 - If trace IDs do not connect across services, verify propagation headers reach the downstream process and no proxy strips them.
 - Always call `sdk.shutdown()` on graceful process shutdown so batched telemetry flushes.
 
@@ -273,10 +277,11 @@ Use code-level samplers only when the repo already keeps telemetry policy in cod
 - Leaving console exporters as the production path.
 - Creating spans without `finally { span.end(); }`.
 - High-cardinality metric attributes such as raw URL, user email, session token, or unbounded IDs.
-- Adding OTel logs by default while the JS logs signal is still in development.
-- Trusting inbound `baggage` headers at face value — core SDK caps processing at 8192 bytes (v2.8.0); reject or sanitize untrusted baggage before propagating it.
-- Targeting `BasicTracerProvider`/`NodeTracerProvider` for env-driven exporter or propagator config — that wiring moved to `NodeSDK` in JS SDK 2.x.
-- Adopting `@opentelemetry/shim-opentracing`, `@opentelemetry/shim-opencensus`, or `@opentelemetry/propagator-jaeger` in new code — all three are deprecated and will be removed in JS SDK 3.x (planned for ~September 2026) per the OpenTracing/OpenCensus spec deprecations.
+- Adding an unrequested OTel log pipeline when the service already ships correlated structured logs via Pino.
+- Trusting inbound `baggage` or trace headers at face value — core SDK enforces strict size/entry limits (8192-byte / 180-entry baggage; 256-char `traceparent`; 2048-char `tracestate`); sanitize untrusted baggage before propagating it.
+- Targeting `BasicTracerProvider`/`NodeTracerProvider` for env-driven exporter or propagator config — that wiring moved to `NodeSDK`.
+- Using packages removed in JS SDK 3.0: `@opentelemetry/sdk-trace-node`, `@opentelemetry/sdk-trace-base`, `@opentelemetry/sdk-trace-web` (use `@opentelemetry/sdk-trace`), `@opentelemetry/api-logs` (use `@opentelemetry/api`), `@opentelemetry/propagator-jaeger`, `@opentelemetry/exporter-jaeger`, `@opentelemetry/shim-opentracing`, or `@opentelemetry/shim-opencensus`.
+- Passing singular `metricReader`, `spanProcessor`, or `logRecordProcessor` to `NodeSDK` — SDK 3.x requires the plural array options (`metricReaders`, `spanProcessors`, `logRecordProcessors`).
 
 ## Helper Script
 

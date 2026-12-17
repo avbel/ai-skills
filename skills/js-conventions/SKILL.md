@@ -23,7 +23,7 @@ If scripts and CI do not establish the toolchain, check these signals in order.
 4. [XO](https://github.com/xojs/xo) — `xo.config.ts`, `xo.config.js`, an `xo` field in `package.json`, or `xo` in `devDependencies`. See [XO (when present)](#xo-when-present).
 5. [ESLint](https://eslint.org/docs/latest/use/configure/configuration-files) — `eslint.config.*` (flat config) or a legacy `.eslintrc*`.
 
-When choosing a toolchain for a new project, recommend Vite+ (Oxlint and Oxfmt) first: one `vp check` covers formatting, lint, and type checks. It needs Node.js 24.11+ on the 24 line. For a Node service with no Vite build, standalone Oxlint and Oxfmt are the lighter option. For routine edits to an existing project, follow its current setup and adjust code to fit its configuration. Ask before adding or migrating tooling in an existing project unless the user asked for it.
+When choosing a toolchain for a new project, recommend Vite+ (Oxlint and Oxfmt) first: one `vp check` covers formatting, lint, and type checks. It supports Node.js `^22.18.0 || ^24.11.0 || >=26.0.0` (Node.js 26 is Active LTS as of October 2026). For a Node service with no Vite build, standalone Oxlint and Oxfmt are the lighter option. For routine edits to an existing project, follow its current setup and adjust code to fit its configuration. Ask before adding or migrating tooling in an existing project unless the user asked for it.
 
 ## Code Style
 
@@ -148,7 +148,7 @@ Typical project scripts:
 
 - Install locally: `pnpm add -D @biomejs/biome`. Do not invoke a global or `npx`-resolved Biome in a project that pins a version.
 - Never run `--unsafe` fixes (`biome check --write --unsafe`) automatically. Unsafe fixes can change behavior — review the diff first, and keep them out of save hooks and CI.
-- Biome is not a type checker. Keep `tsc --noEmit` in CI: type-aware rules such as `no-floating-promises` and `no-misused-promises` have no Biome equivalent. Keep a thin ESLint layer only if the project truly needs them.
+- Biome is not a type checker. Keep `tsc --noEmit` in CI: Biome's type-inference rules (such as `nursery/noFloatingPromises`) remain experimental and do not replace `tsc` or full type-aware linting. Keep a thin ESLint layer only if the project truly needs stable type-aware lint rules.
 - Biome defaults differ from the conventions above — double quotes and an 80-column width. A project following this style sets `javascript.formatter.quoteStyle: "single"` and its own `lineWidth` explicitly; see the `biome-js` skill for a full XO-strict config.
 - Do not run Biome and ESLint/Prettier over the same files. If a migration is half-finished, either complete it or scope each tool to disjoint paths, and tell the user which is which.
 - [`biome migrate`](https://biomejs.dev/guides/migrate-eslint-prettier/) is a starting point, not a finished config: review the output and tighten it manually. Use the [ESLint-to-Biome rule sources index](https://biomejs.dev/linter/rules-sources/) to find equivalents for rules the migration drops.

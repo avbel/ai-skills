@@ -1,11 +1,23 @@
 ---
 name: hono-js
-description: Hono web framework conventions for JavaScript and TypeScript - routing, middleware, validation, RPC, Hono CLI docs/search, testing with app.request(), adapters, and multi-runtime deployment.
+description: Hono 5 web framework conventions for JavaScript and TypeScript — ESM-only v5 baseline, routing, defineHandler, middleware, validation, RPC, Hono CLI 1.0 docs/search, testing with app.request(), @hono/* runtime adapters, and multi-runtime deployment.
 ---
 
 # Hono
 
-Apply these conventions when writing, modifying, reviewing, or debugging Hono applications.
+Apply these conventions when writing, modifying, reviewing, or debugging Hono applications (current baseline: Hono `5.0.3`, `@hono/node-server` `2.1.13`, `@hono/cli` `1.0.1`, December 2026).
+
+## Hono 5 Baseline & Breaking Changes
+
+- **ESM only** (`hono` v5 drops its CommonJS build). Requires **Node.js `>=22.12.0`** (`require('hono')` works via Node's `require(esm)`). In TypeScript, use `moduleResolution: "bundler" | "node16" | "nodenext"` (never `"node"` / `"node10"`).
+- **Runtime adapters live in `@hono/*` packages** (moved out of core `hono` in v5; e.g., `@hono/node-server` v2 — up to 2.3x faster than v1 — `@hono/deno`, etc.).
+- **Stricter request/response types & behavior:**
+  - `c.req.json()` returns `Promise<unknown>` (was `any`) — pass an explicit generic `c.req.json<Payload>()` or prefer validated `c.req.valid('json')`.
+  - `c.req.query()` and `c.req.queries()` without a key return `Record<string, string | undefined>` / `Record<string, string[] | undefined>`.
+  - `c.json(undefined)` (and other non-JSON-serializable values) throws `TypeError`, matching `Response.json()`.
+  - Non-`Error` values thrown in handlers/middleware now route to `app.onError()` wrapped in an `Error` (with the original value on `err.cause`) instead of escaping `app.fetch()`.
+  - Signed cookies (`setSignedCookie`/`getSignedCookie`) now bind the cookie name into the signature; v4-signed cookies will fail verification and must be re-issued.
+- **New v5 primitives:** `defineHandler()` from `hono/handler` for standalone typed handlers, and Signals (`hono/jsx/signal`) for Hono JSX.
 
 ## Documentation Workflow
 
@@ -60,7 +72,7 @@ Apply these conventions when writing, modifying, reviewing, or debugging Hono ap
 
   app.route('/books', books)
   ```
-- When extracted handlers are necessary, use `createFactory().createHandlers()` from `hono/factory` to preserve types.
+- When extracted handlers are necessary, use `defineHandler()` from `hono/handler` (Hono 5+) or `createFactory().createHandlers()` from `hono/factory` to preserve types.
 - Return `Response` objects through helpers like `c.json()`, `c.text()`, `c.html()`, `c.redirect()`, or `c.body()`. Do not mix Express-style `res` mutation patterns into Hono code.
 
 ## Middleware

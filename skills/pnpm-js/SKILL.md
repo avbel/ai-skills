@@ -5,11 +5,11 @@ description: pnpm 12 for single-package projects and monorepos — everyday comm
 
 # pnpm
 
-Baseline is pnpm 12 — a native executable that needs no Node.js to run and downloads the runtimes it needs. pnpm 11 reads the same lockfile, store, and `pnpm-workspace.yaml`; pnpm 10 and older do not (see [troubleshooting](references/troubleshooting.md) for migration).
+Baseline is pnpm 12 (`12.29.0` on npm / `12.30.1` on GitHub as of December 2026) — a native executable that needs no Node.js to run and downloads the runtimes it needs. pnpm 11 reads the same lockfile, store, and `pnpm-workspace.yaml`; pnpm 10 and older do not (see [troubleshooting](references/troubleshooting.md) for migration).
 
 ## Project rules
 
-- Pin pnpm in the root `package.json`: `"packageManager": "pnpm@12.4.1"` (exact) or `devEngines.packageManager` (a range, with `onFail: download`). pnpm switches to the pin on first use; `pnpm self-update 12` updates the binary and the pin together.
+- Pin pnpm in the root `package.json`: `"packageManager": "pnpm@12.29.0"` (exact) or `devEngines.packageManager` (a range, with `onFail: download`). pnpm switches to the pin on first use; `pnpm self-update 12` updates the binary and the pin together.
 - Every project setting lives in `pnpm-workspace.yaml` (camelCase keys), committed with the repo. A `pnpm` field in `package.json` is ignored with a warning. `.npmrc` holds only auth and registry settings.
 - Environment variables: `pnpm_config_*` (or `PNPM_CONFIG_*`). pnpm does not read other `npm_config_*` variables (exceptions: `NPM_CONFIG_WORKSPACE_DIR`, `npm_config_userconfig`, and URL-scoped auth tokens).
 - Global config is `~/.config/pnpm/config.yaml` on Linux (`$XDG_CONFIG_HOME/pnpm/config.yaml`, `~/Library/Preferences/pnpm/config.yaml` on macOS, `%LOCALAPPDATA%\pnpm\config\config.yaml` on Windows). Project-only settings (`nodeLinker`, `hoistPattern`, `publicHoistPattern`, `shamefullyHoist`, `linkWorkspacePackages`) belong in `pnpm-workspace.yaml` so every machine installs the same layout.
@@ -166,8 +166,8 @@ Copies the files `pnpm pack` would include plus an isolated, self-contained `nod
 
 ## Node versions
 
-- Global: `pnpm runtime set node 24 -g` (also `lts`, `latest`, `rc`, codenames; supports `deno` and `bun`).
-- Project: `pnpm runtime set node 22` saves `node@runtime:22` under `devEngines.runtime` (`--save-prod` → `engines.runtime`); then `pnpm shim add node` makes the bare `node` command use it. A globally installed `node` runs the version the current project pins.
+- Global: `pnpm runtime set node 26 -g` (Active LTS; also `lts`, `latest`, `rc`, codenames; supports `deno` and `bun`).
+- Project: `pnpm runtime set node 26` saves `node@runtime:26` under `devEngines.runtime` (`--save-prod` → `engines.runtime`); then `pnpm shim add node` makes the bare `node` command use it. A globally installed `node` runs the version the current project pins.
 - Runtime installs do not bundle `npm`, `npx`, or corepack — `pnpm add -g npm` if you need npm itself.
 
 ## When it breaks

@@ -19,9 +19,9 @@ Apply these conventions when working with the Cacheable ecosystem in Node.js/Typ
 
 ## Current Stable Baseline
 
-Use npm `latest` as the stable baseline for installable APIs. As of this update: `cacheable@2.5.0`, `@cacheable/memory@2.2.0`, `cache-manager@7.2.9`.
+Use npm `latest` as the stable baseline for installable APIs. As of December 2026: `cacheable@2.5.0`, `@cacheable/memory@2.2.0`, `cache-manager@7.2.9`, and `keyv@6.2.0` (Keyv 6 requires Node.js `>=22.19.0`; stay on `keyv@5` if targeting older Node).
 
-The June 2026 stable line publishes tag-based invalidation, per-store TTLs, `maxTtl`, `CacheableMemoryHooks`, and the `Cacheable` static singleton helpers. These are safe to prescribe when the project depends on the current npm latest line.
+The stable `cacheable@2.5.x` line publishes tag-based invalidation, per-store TTLs, `maxTtl`, `CacheableMemoryHooks`, and the `Cacheable` static singleton helpers. Keyv 6.2 adds `@keyv/valkey-glide`, standardizes `namespaceSeparator` (default `'::'`, replacing `keySeparator`/`keyPrefixSeparator`), and adds `clearExpiredInterval` on Map/BigMap stores.
 
 ## Setup
 
@@ -292,7 +292,7 @@ Sync updates only the primary storage layer of peer instances. Secondary storage
 |---|---|
 | Memory | `@cacheable/memory` / `KeyvCacheableMemory` |
 | Redis | `@keyv/redis` |
-| Valkey | `@keyv/valkey` |
+| Valkey | `@keyv/valkey-glide` (Keyv 6.2+) or `@keyv/valkey` |
 | Memcache | `@keyv/memcache` |
 | MongoDB | `@keyv/mongo` |
 | SQLite | `@keyv/sqlite` |

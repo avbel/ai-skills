@@ -109,7 +109,7 @@ Compression is applied **per page** (after encoding).
 
 ### hyparquet — Pure JS, Zero Dependencies
 
-Best for: lightweight reads, browser apps, HTTP range fetches, plain JS objects.
+Best for: lightweight reads, browser apps, HTTP range fetches, plain JS objects (`hyparquet@1.35.2`, `hyparquet-writer@0.18.10`, `hyparquet-compressors@1.1.5` as of December 2026).
 
 ```typescript
 import {
@@ -155,7 +155,7 @@ Returns plain JS objects. `parquetRead` streams via `onChunk` and `onPage`; `onP
 
 ### parquet-wasm — Rust/WASM, Arrow-native
 
-Best for: Arrow pipelines, full read/write, large files (~1.2 MB bundle).
+Best for: Arrow pipelines, full read/write, large files (~1.2 MB bundle; `parquet-wasm@0.9.0` as of December 2026, built on Arrow/Parquet 60 with `readMetadata()` and content-defined chunking options).
 
 ```typescript
 import { readParquet, writeParquet, WriterPropertiesBuilder, Compression, Table } from 'parquet-wasm/node'
@@ -164,22 +164,21 @@ import fs from 'node:fs'
 
 // Read
 const wasmTable = readParquet(new Uint8Array(fs.readFileSync('data.parquet')))
-const table = tableFromIPC(wasmTable.intoIPCStream()) // consumes wasmTable
+const table = tableFromIPC(wasmTable.intoIPCStream()) // consumes and frees wasmTable
 
 // Write
 const data = tableFromArrays({ id: [1, 2, 3], name: ['a', 'b', 'c'] })
 const dataWasm = Table.fromIPCStream(tableToIPC(data, 'stream'))
 const props = new WriterPropertiesBuilder().setCompression(Compression.ZSTD).build()
-const parquetBytes = writeParquet(dataWasm, props)
-dataWasm.free()
+const parquetBytes = writeParquet(dataWasm, props) // consumes and frees both dataWasm and props
 fs.writeFileSync('out.parquet', parquetBytes)
 ```
 
-Use the ESM/browser entry (`parquet-wasm` or `parquet-wasm/esm`) only after `await initWasm()`; the Node entry initializes synchronously but still keeps Arrow tables in WASM memory until `free()`/`into*()` consumes them.
+Use the ESM/browser entry (`parquet-wasm` or `parquet-wasm/esm`) only after `await initWasm()`. Note ownership: `writeParquet(table, props)` and `intoIPCStream()` consume and free their WASM inputs — do **not** call `.free()` on an already-consumed `Table` or `WriterProperties` (it throws `Attempt to use a moved value`). Only call `.free()` on WASM handles you discard without passing to a consuming function.
 
 ### @duckdb/node-api — SQL on Parquet
 
-Best for: complex queries, joins, aggregations, automatic predicate pushdown (~30 MB). Client setup, version pin, and general usage live in the `duckdb-js` skill — below is only the Parquet-specific surface.
+Best for: complex queries, joins, aggregations, automatic predicate pushdown (~30 MB; `@duckdb/node-api@2.0.1-r.1` / DuckDB 2.0 LTS adds async I/O for remote Parquet and shredded `VARIANT` Parquet support). Client setup, version pin, and general usage live in the `duckdb-js` skill — below is only the Parquet-specific surface.
 
 ```typescript
 import { DuckDBInstance } from '@duckdb/node-api'

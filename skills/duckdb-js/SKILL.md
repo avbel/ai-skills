@@ -12,7 +12,7 @@ Apply these conventions when working with DuckDB.
 **Numeric:** `TINYINT` (1B), `SMALLINT` (2B), `INTEGER` (4B), `BIGINT` (8B), `HUGEINT` (16B) + unsigned variants (`UTINYINT`, etc.). `FLOAT` (4B), `DOUBLE` (8B). `DECIMAL(prec, scale)` for exact math. Use smallest type that fits.
 **String:** `VARCHAR` (variable-length, aliases: `TEXT`, `STRING`). `BLOB` for binary.
 **Date/Time:** `DATE`, `TIME`, `TIMESTAMP` (aliases: `DATETIME`), `TIMESTAMPTZ`, `INTERVAL`. Precision variants: `TIMESTAMP_S`, `TIMESTAMP_MS`, `TIMESTAMP_NS`.
-**Other:** `BOOLEAN`, `UUID`, `BIT`, `ENUM`, `JSON` (requires json extension).
+**Other:** `BOOLEAN`, `UUID`, `BIT`, `ENUM`, `JSON` (requires json extension), `VARIANT` (first-class shredded semi-structured type in DuckDB 2.0 LTS, with `variant_type()`, `variant_keys()`, `variant_array_length()`, and shredded Parquet I/O).
 
 **Complex types:**
 - `LIST` — variable-length, same-type: `INTEGER[]` or `LIST(INTEGER)`. Literal: `[1, 2, 3]`. Different row lengths OK.
@@ -251,9 +251,18 @@ UNPIVOT monthly ON jan, feb, mar INTO NAME month VALUE amount;
 FROM monthly UNPIVOT (amount FOR month IN (COLUMNS(* EXCLUDE (id))));
 ```
 
+## DuckDB 2.0 LTS Highlights (December 2026)
+
+DuckDB `2.0.1` LTS ("Cinnamon Teal", supported through at least October 2027; `1.5` supported through March 2027; `1.4` EOL) adds:
+- **First-class `VARIANT` type:** shredded columnar storage and Parquet read/write for schema-less/JSON-like payloads.
+- **Quack client-server protocol & `CONNECT`:** serve databases via `CALL quack_serve(token = '...')` or `duckdb -serve`, connect with `ATTACH 'quack:localhost' AS qk (TOKEN '...')` + `CONNECT qk` (or `duckdb -connect`). `CONNECT` also targets PostgreSQL/MySQL with remote pushdown.
+- **Asynchronous I/O:** background parallel reads for Parquet, CSV, and DuckDB storage (major speedup on `s3://` and HTTP).
+- **Extensible PEG SQL parser (default):** replaces the legacy Bison parser; fall back via `SET enable_legacy_parser = true` (`legacy_parser` extension) if an edge-case query regresses.
+- **Triggers** (supporting `MERGE INTO` and `RETURNING`) and **CLI agent mode** (auto-enabled under coding agents for compact Markdown tables and JSON errors; toggle with `-agent` / `-no-agent`).
+
 ## Node.js Client (`@duckdb/node-api`)
 
-Current stable package: `@duckdb/node-api` `1.5.5-r.4` (DuckDB 1.5.5 line; wraps released DuckDB binaries via `@duckdb/node-bindings`). Official docs list Linux glibc/musl (x64/arm64), macOS (x64/arm64), and Windows (x64/arm64) as supported.
+Current stable package: `@duckdb/node-api` `2.0.1-r.1` (DuckDB `2.0.1` LTS line; wraps released DuckDB binaries via `@duckdb/node-bindings`). Official docs list Linux glibc/musl (x64/arm64), macOS (x64/arm64), and Windows (x64/arm64) as supported. Note: creating `VARIANT` logical types directly via the Node Neo C-API bindings has a known upstream limitation in early 2.0.x — cast/extract `VARIANT` columns in SQL when querying from Node.
 
 ```typescript
 import duckdb, { DuckDBInstance } from '@duckdb/node-api'

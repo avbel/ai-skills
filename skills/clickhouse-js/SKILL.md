@@ -157,7 +157,7 @@ SELECT * FROM source FINAL  -- useful for dedup
 
 ## Node.js Client (`@clickhouse/client`)
 
-**Compatibility:** `@clickhouse/client` 1.23.x requires Node.js `>=20` and supports maintained Node 20/22/24/26. Client 1.12.0+ targets ClickHouse 24.8+; older servers are best-effort.
+**Compatibility:** `@clickhouse/client` `1.26.0` (December 2026) requires **Node.js `>=22`** (Node 20 support was dropped in 1.26.0) and supports Node 22/24/26. Client 1.12.0+ targets ClickHouse 24.8+; older servers are best-effort.
 
 ```typescript
 import { createClient } from '@clickhouse/client'
@@ -206,7 +206,8 @@ await client.command({
 - Consume or dispose `ResultSet` promptly — it holds the HTTP connection open. With TS 5.2+/supported runtimes, `using resultSet = await client.query(...)` auto-disposes on scope exit.
 - Use `query_params` with `{name:Type}` placeholders, never string interpolation.
 - For large `query_params` (large `IN` arrays, embeddings), enable `use_multipart_params_auto`; force `use_multipart_params` only when needed.
-- Use `format` option, not `FORMAT` clause in SQL.
+- Use `format` option, not `FORMAT` clause in SQL. Since `1.25.0`, `query()` sends `format` as the `default_format` setting instead of appending `FORMAT <format>` to the SQL (so `system.query_log` no longer ends with `FORMAT ...`, and profiles locking `default_format` on ClickHouse 26.x will fail with `SETTING_CONSTRAINT_VIOLATION` unless unlocked; a mismatched SQL `FORMAT` clause throws an error).
+- `ClickHouseError.message` no longer has trailing whitespace before the error type (`1.26.0+`).
 - `await client.close()` on shutdown.
 - Node compression: `true` means gzip; `{ codec: 'br' }` enables Brotli; `{ codec: 'zstd' }` requires Node `>=22.15.0`. `@clickhouse/client-web` rejects zstd and does not support streaming inserts.
 - JS client type mapping: `UInt64/128/256` and `Int64/128/256` come back as strings in JSON formats by default; keep large decimals as strings on insert and cast `Decimal*` to `String` when querying exact values.

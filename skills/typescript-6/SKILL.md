@@ -115,7 +115,7 @@ TypeScript 6 surfaces these as deprecations, errors, or migration behavior. Fix 
 ```
 
 ## Upgrade Checklist
-- [ ] Bump `typescript` to `^6.0.0` in `package.json`. Confirm the editor uses the workspace version, not a bundled older one.
+- [ ] Bump `typescript` to `^6.0.3` (latest 6.x patch) in `package.json`. Confirm the editor uses the workspace version, not a bundled older one.
 - [ ] If your tsconfig was implicit, set the **old** defaults explicitly first (`strict: false`, `module: "commonjs"`, `target: "es2020"`, `types`-list, `rootDir`) so the upgrade is a no-op, then flip flags one at a time.
 - [ ] Search static imports for `assert {` and rewrite them with `with {`.
 - [ ] Search dynamic `import(...)` options for `assert:` and rewrite the key as `with:`.
@@ -133,4 +133,4 @@ TypeScript 6 surfaces these as deprecations, errors, or migration behavior. Fix 
 ## Move to TypeScript 7
 - TypeScript 7 is now stable and should be the default for new projects. Follow [TypeScript 7](../typescript-7/SKILL.md) for new-project configuration and the complete TypeScript 6-to-7 porting workflow.
 - TypeScript 7 does not carry the 6.0-deprecated options. Get a clean TypeScript 6 build with `stableTypeOrdering` and without `ignoreDeprecations` before switching.
-- TypeScript 7.0 has no stable programmatic API. Run TypeScript 7's `tsc` side-by-side with `@typescript/typescript6` when existing tools still import the TypeScript 6 API.
+- TypeScript 7.0 (`7.0.2`) has no stable programmatic API. Run TypeScript 7's `tsc` side-by-side with `@typescript/typescript6` (`6.0.2`) when existing tools still import the TypeScript 6 API. TypeScript 7.1 (`7.1.1-rc`, December 2026) introduces a new modular programmatic API (`typescript/sync`, `typescript/async`, `typescript/ast`, etc.), which differs from the legacy TS 6 API.

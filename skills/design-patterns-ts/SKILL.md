@@ -36,7 +36,7 @@ Before reaching for a class-heavy GoF implementation, prefer the simplest TypeSc
 | Singleton | Module-scoped `const` (modules evaluate once) |
 | Factory Method | Generic factory: `<T>(Ctor: new () => T) => T` |
 | Proxy | Native `Proxy` + `ProxyHandler<T>` |
-| Decorator | TS experimental decorators (`@decorator`) or wrapping |
+| Decorator | Standard ECMAScript decorators (`@decorator`) or function/object wrapping |
 | Builder | Method chaining with `return this` |
 
 ## QUICK REFERENCE

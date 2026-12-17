@@ -1,21 +1,21 @@
 ---
 name: vitest-js
-description: Use when writing or reviewing Vitest tests in JavaScript/TypeScript — vitest.config.ts setup, describe/test/expect, vi mocking (vi.fn, vi.mock, vi.spyOn, vi.hoisted, vi.mocked, fake timers), snapshots, concurrent/sequential tests, in-source testing, projects (multi-config), browser mode, coverage with v8/istanbul, and Vitest 4.x migration.
+description: Use when writing or reviewing Vitest tests in JavaScript/TypeScript — vitest.config.ts setup, describe/test/expect, vi mocking (vi.fn, vi.when, vi.mock, vi.spyOn, vi.hoisted, vi.mocked, fake timers), snapshots, concurrent tests, in-source testing, projects, browser mode with Trace View, coverage with v8/istanbul, and Vitest 5.x migration.
 ---
 
 # Vitest
 
 Use these conventions for testing JavaScript/TypeScript projects with `vitest-dev/vitest`.
 
-For Vite+ projects, start with the `vite-plus` skill: use `vp test` and `vite-plus/test`, keep test config in the `test` block of `vite.config.ts` instead of `vitest.config.ts`, and check the bundled Vitest version (`vp toolchain vitest`; current Vite+ releases bundle Vitest 5) before applying the standalone Vitest 4 setup below.
+For Vite+ projects, start with the `vite-plus` skill: use `vp test` and `vite-plus/test`, keep test config in the `test` block of `vite.config.ts` instead of `vitest.config.ts`, and verify exact bundled APIs with `vp toolchain vitest`.
 
 ## Source Baseline
 
 - Prefer official docs at `vitest.dev` and the matching GitHub release over older Jest-era snippets.
-- Current stable baseline checked for this skill: Vitest `4.1.11` (August 2026). Vitest `5.0.0-rc.2` exists but is not the stable `latest` tag.
-- Vitest 4.1.11 supports **Vite `^6.0.0 || ^7.0.0 || ^8.0.0`** and **Node.js `^20.0.0 || ^22.0.0 || >=24.0.0`**.
+- Current stable baseline checked for this skill: Vitest `5.1.2` (December 2026; `5.2.0-beta.3` is prerelease).
+- Vitest 5.1.2 supports **Vite `^6.4.0 || ^7.0.0 || ^8.0.0`** and **Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`** (Node.js 20 support was dropped in v5).
 - Treat `main` branch README/package metadata as prerelease when it disagrees with `latest`; use npm `dist-tags.latest` plus the versioned docs for stable support floors.
-- Vitest 4.1.11 tightens mocker redirect handling to the filesystem allowlist; do not rely on redirect-based mocks outside the configured allowlist.
+- Vitest 5 highlights: inline `test.projects` inherit root config by default and share the Vite server (`sharedViteServer`), stable `fsModuleCache` (promoted from `experimental`), `vi.when()` conditional mocking, built-in Browser Mode `traceView`, `bench` test-context fixture (`test('...', async ({ bench }) => ...)`), `vitest doctor`, `--last-failed` / `--since-last-run`, and fake timers for `node:timers` / `node:timers/promises` + `Temporal` in `vi.setSystemTime()`.
 - Vitest is Vite-native: it reuses the project's Vite config, transforms, and resolvers — do not bolt Babel on top unless a transform is missing.
 - Vitest's `vi` API is Jest-compatible enough that most `jest.*` calls map 1:1 to `vi.*`, but the runtime, ESM handling, and mocking semantics differ — do not assume Jest behavior.
 
@@ -37,7 +37,7 @@ For browser mode:
 pnpm add -D vitest @vitest/browser-playwright
 ```
 
-Note: in Vitest 4 the runtime API is exported from `vitest/browser`. Install a provider package such as `@vitest/browser-playwright`, `@vitest/browser-webdriverio`, or `@vitest/browser-preview`; the old `@vitest/browser/context` and `@vitest/browser/utils` entry points are transitional and should be migrated to `vitest/browser`.
+Note: the browser runtime API is exported from `vitest/browser`. Install a provider package matching your Vitest version (`@vitest/browser-playwright`, `@vitest/browser-webdriverio`, or `@vitest/browser-preview`); legacy `@vitest/browser/context` and `@vitest/browser/utils` entry points were removed.
 
 ## package.json Scripts
 
@@ -53,7 +53,7 @@ Note: in Vitest 4 the runtime API is exported from `vitest/browser`. Install a p
 ```
 
 - `vitest` runs in watch mode by default; use `vitest run` in CI.
-- `vitest --changed` runs only tests affected by uncommitted changes; useful as a pre-push hook.
+- `vitest --changed`, `vitest --last-failed`, and `vitest --since-last-run` narrow runs during local iteration; `vitest doctor` benchmarks alternative configs to diagnose slow suites.
 
 ## Config
 
@@ -120,7 +120,7 @@ test.concurrent('isolated', async ({ expect }) => {
 ```
 
 - Top-level `test(name, { concurrent: false }, fn)` overrides a global `sequence.concurrent: true` for that test.
-- The `sequential` test API and `sequence.sequential` option are deprecated in Vitest 4 — invert with `concurrent: false` instead.
+- Vitest 5 **removed** the `sequential` test/suite options — always use `concurrent: false` instead.
 
 ## Hooks
 
@@ -158,7 +158,8 @@ test('mock fn returning value', () => {
 });
 ```
 
-- `vi.fn()` and `vi.spyOn()` support `new` (constructor calls) in Vitest 4.
+- `vi.fn()` and `vi.spyOn()` support `new` (constructor calls).
+- Use `vi.when(spy).calledWith(...args).thenResolve(val)` (Vitest 5+) for per-argument conditional mocking instead of branching inside `mockImplementation`, and assert `expect(spy).toHaveBeenExhausted()` when every configured branch must run.
 - Prefer `vi.spyOn` when the original implementation should still run — it returns a spy that wraps the real method.
 - Call `spy.mockRestore()` (or rely on `restoreMocks: true` in config) to put the original back. `mockReset()` keeps the spy but drops history and implementation. `mockClear()` drops only history.
 
@@ -230,7 +231,8 @@ test('debounced call fires after 200ms', () => {
 });
 ```
 
-- `vi.setSystemTime(date)` controls `Date` independently — useful when only `Date.now()` matters.
+- `vi.setSystemTime(date)` controls system time independently — Vitest 5.1+ also accepts `Temporal.Instant` and `Temporal.ZonedDateTime`.
+- Vitest 5.1+ supports fake timers for `node:timers` and `node:timers/promises`.
 - `vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval'] })` narrows the mocked surface so unrelated timers (e.g. `queueMicrotask`) keep running.
 
 ### Reset Helpers
@@ -246,7 +248,7 @@ test: {
 ```
 
 - `clearMocks: true` ≈ `vi.clearAllMocks()` before each test.
-- `restoreMocks: true` ≈ `vi.restoreAllMocks()` before each test. In Vitest 4 this restores only spies created manually with `vi.spyOn`; it does not reset automocks.
+- `restoreMocks: true` ≈ `vi.restoreAllMocks()` before each test. It restores only spies created manually with `vi.spyOn`; it does not reset automocks.
 - `mockReset: true` ≈ `vi.resetAllMocks()` before each test and resets implementations.
 - Do not enable global reset/restore options blindly for `test.concurrent`; one finished test can clear or restore mocks still used by sibling tests.
 
@@ -274,7 +276,7 @@ await expect(fetchUser(-1)).rejects.toThrow('invalid id');
 
 ## Projects (multi-config)
 
-Vitest 4 renamed `workspace` to `projects`. Define multiple test configurations in one `vitest.config.ts`:
+Define multiple test configurations in one `vitest.config.ts`. In Vitest 5, inline projects inherit the root config (including Vite `plugins` and `resolve.alias`) by default without needing `extends: true`, and share the root Vite server (`sharedViteServer`) when they do not alter Vite config:
 
 ```ts
 import { defineConfig } from 'vitest/config';
@@ -302,8 +304,8 @@ export default defineConfig({
 });
 ```
 
-- A separate `vitest.workspace.{ts,js,json}` file is no longer needed — move its contents into `projects`.
-- Filter projects on the CLI: `vitest --project unit`.
+- A separate `vitest.workspace.{ts,js,json}` file is no longer needed — move its contents into `projects`. Referenced project configs can also declare nested `projects` (Vitest 5+).
+- Filter projects on the CLI: `vitest -p unit` (or `vitest --project unit`).
 
 ## Browser Mode
 
@@ -323,9 +325,10 @@ export default defineConfig({
 });
 ```
 
-- In Vitest 4.1 use the provider helper (`playwright()`, `webdriverio()`, or `preview()`) from the matching provider package; do not use the old string form (`provider: 'playwright'`).
+- Use the provider helper (`playwright()`, `webdriverio()`, or `preview()`) from the matching provider package; do not use the old string form (`provider: 'playwright'`).
 - Import test APIs from `vitest/browser` for browser-specific helpers like `userEvent`.
-- Use `browser.testerHtmlPath` to customize the tester HTML — `browser.testerScripts` was removed in v4.
+- Enable `browser.traceView: true` (or `--browser.traceView`) in Vitest 5+ to record step-by-step DOM snapshots for local UI and CI HTML-report debugging without needing Playwright-specific traces.
+- Use `browser.testerHtmlPath` to customize the tester HTML — `browser.testerScripts` was removed.
 
 ## In-Source Testing
 
@@ -368,16 +371,18 @@ test: {
 },
 ```
 
-- Vitest 4 requires you to set `coverage.include` explicitly — there is no `coverage.all` and no implicit `coverage.extensions`.
+- Set `coverage.include` explicitly — there is no `coverage.all` and no implicit `coverage.extensions`.
 - `provider: 'v8'` is fast and uses native V8 coverage. Switch to `'istanbul'` only if you need its instrumentation features (e.g. branch coverage on transpiled code).
-- Use `/* v8 ignore next -- @preserve */` / `/* v8 ignore start -- @preserve */ ... /* v8 ignore stop -- @preserve */` for TypeScript-transformed source; esbuild strips ordinary comments. Vitest 4 no longer counts empty lines as ignored automatically.
+- Use `/* v8 ignore next -- @preserve */` / `/* v8 ignore start -- @preserve */ ... /* v8 ignore stop -- @preserve */` for TypeScript-transformed source; bundlers strip ordinary comments. Empty lines are not ignored automatically.
 - In AI-agent environments, Vitest trims default `text` coverage output (`skipFull: true`) and adds `text-summary`; missing 100%-covered files from terminal output is expected, not a coverage collection failure.
 
-## Pool & Isolation (v4)
+## Pool, Caching & Isolation (v5)
 
-- `pool: 'threads' | 'forks' | 'vmThreads' | 'vmForks'` — pick `forks` when test code uses native modules or globals that do not play well with worker threads.
-- Use `maxWorkers` / `minWorkers` directly under `test`. The v3 `maxThreads`/`maxForks` and `poolOptions.*` fields were removed.
+- `pool: 'threads' | 'forks' | 'vmThreads' | 'vmForks'` — pick `forks` when test code uses native modules or globals that do not play well with worker threads. In Vitest 5, `vmThreads`/`vmForks` reuse compiled code across contexts and support `require(esm)`.
+- Enable `fsModuleCache: true` (stable in Vitest 5) to persist transformed modules on disk across runs and processes.
+- Use `maxWorkers` / `minWorkers` directly under `test`. Legacy `maxThreads`/`maxForks` and `poolOptions.*` fields were removed.
 - For a single shared context (e.g. integration tests against one DB), set `maxWorkers: 1, isolate: false` instead of the old `singleThread`/`singleFork` flags.
+- Benchmarks (Vitest 5+): `bench` is a test-context fixture (`test('parse', async ({ bench }) => { ... })`), not a top-level import.
 
 ## Testing Tips
 
@@ -412,7 +417,7 @@ The script prints JSON with `scenario`, `install`, and `snippet` fields.
 - Are async assertions `await`ed (`await expect(...).resolves/rejects`)?
 - Do concurrent tests use the local `expect` from the callback context?
 - Is `coverage.include` set, and are thresholds enforced in CI?
-- For v4 migration: workspace renamed to `projects`, `maxThreads`/`maxForks` replaced by `maxWorkers`, browser `provider` is an object, no `coverage.all`?
+- For v5 migration: Node.js `>=22.12`, no `sequential` test/suite option (use `concurrent: false`), `bench` via test context fixture, `attachmentsDir` defaults to `.vitest/attachments/`, browser `provider` uses `playwright()`/`webdriverio()`/`preview()`, `coverage.include` is explicit?
 
 ## Sources
 

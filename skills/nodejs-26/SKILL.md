@@ -1,18 +1,18 @@
 ---
 name: nodejs-26
-description: Node.js 26 (May 2026) runtime conventions — Temporal API enabled by default, V8 14.6 language features (Map.getOrInsert, Iterator.concat), Undici 8 fetch, experimental node:ffi, raw Ed25519 keys, and removals (legacy _stream_ modules, writeHeader, --experimental-transform-types). Use when targeting or upgrading to Node.js 26+.
+description: Node.js 26 Active LTS ("Lithium") runtime conventions — Temporal API enabled by default, V8 14.6 language features (Map.getOrInsert, Iterator.concat), Undici 8 fetch, experimental node:ffi, raw Ed25519 keys, and removals (legacy _stream_ modules, writeHeader, --experimental-transform-types). Use when targeting or upgrading to Node.js 26+.
 ---
 
 # Node.js 26
 
-Apply these conventions when targeting Node.js 26.x (Current line, LTS in October 2026). V8 14.6 / Chromium 146 baseline, `NODE_MODULE_VERSION = 147`.
+Apply these conventions when targeting Node.js 26.x (Active LTS "Lithium" since October 28, 2026; `v26.15.0` as of December 2026, supported through April 2029). V8 14.6 / Chromium 146 baseline, `NODE_MODULE_VERSION = 147`.
 
 For TypeScript projects, use [TypeScript 7](../typescript-7/SKILL.md). It is the default compiler for new Node.js 26 projects and documents compatibility constraints for API-dependent tooling.
 
 ## Runtime Baseline
-- V8 14.6.202.33 (from Chromium 146). All V8 14.x ECMAScript additions are available without flags.
-- Undici 8.0.2 powers `fetch`, `Request`, `Response`, `Headers`, `WebSocket`.
-- ICU 78.3, libuv 1.52.1, bundled SQLite 3.53.x (with Percentile extension), npm 11.x.
+- V8 14.6 (`14.6.202.34` in `v26.15.0`, from Chromium 146). All V8 14.x ECMAScript additions are available without flags.
+- Undici 8.x (`8.14+` in December 2026) powers `fetch`, `Request`, `Response`, `Headers`, `WebSocket`.
+- ICU 78.3, libuv 1.52.1, bundled SQLite 3.53.x (with Percentile extension), npm 11.21+.
 
 ## Temporal API (enabled by default — no flag)
 - Available as the global `Temporal`. Prefer it over `Date` for any new code that handles time zones, calendars, scheduling, durations, or financial date math.
@@ -75,9 +75,10 @@ For TypeScript projects, use [TypeScript 7](../typescript-7/SKILL.md). It is the
 - `module.register()` is **runtime-deprecated** (DEP0218) — migrate ESM loader hooks; will be removed.
 - `DEP0203` and `DEP0204` (legacy crypto APIs) are now runtime-deprecated.
 
-### Streams / HTTP / misc
+### Streams / HTTP / Process / misc
 - `localStorage` returns `undefined` when no backing file is configured (previously kept in-memory state silently). Tests relying on the old behavior break.
 - The bundled SQLite (`node:sqlite`) enables the Percentile extension.
+- `child_process` `ChildProcess` exposes `subprocess.timedOut` (added in `26.14.0`) to distinguish timeout-induced kills cleanly.
 
 ## Removed in 26 (no longer available)
 - Legacy stream private modules: `_stream_readable`, `_stream_writable`, `_stream_duplex`, `_stream_transform`, `_stream_passthrough`, `_stream_wrap`. Use `node:stream` exports instead.
@@ -97,5 +98,5 @@ For TypeScript projects, use [TypeScript 7](../typescript-7/SKILL.md). It is the
 - [ ] If using ESM loaders or worker threads with `module.register`, plan migration before 27.
 
 ## Release Cadence Note
-- Node.js 26 is the Current release; LTS begins October 2026.
-- Node.js 26 is the **last release under the existing odd/even release strategy** — from Node.js 27 onward the project adopts a new cadence. Avoid hard-coding assumptions about the old "odd = transient, even = LTS" rule in tooling.
+- Node.js 26 is **Active LTS ("Lithium")** (promoted October 28, 2026; supported through April 2029). Node.js 24 ("Krypton") and Node.js 22 ("Jod") are in Maintenance LTS; Node.js 20 and 25 are EOL.
+- Node.js 26 is the **last release under the odd/even release strategy** — starting with Node.js 27 (which entered its 6-month Alpha phase in October 2026), the release cycle is annual and every major version moves from 6-month Alpha → 6-month Current → LTS. Avoid hard-coding assumptions about the old "odd = transient, even = LTS" rule in tooling.

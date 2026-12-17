@@ -18,10 +18,10 @@ This skill fires only when `package.json` is present. It covers **one-off, human
 Resolve required version in this order:
 1. `.nvmrc`
 2. `.node-version`
-3. `engines.node` in `package.json`
+3. `devEngines.runtime` or `engines.node` in `package.json`
 
 If installed Node mismatches:
-- Propose the install command (`nvm install <v>` or `fnm install <v>`).
+- Propose the install command (`pnpm runtime set node <v>`, `nvm install <v>`, or `fnm install <v>`).
 - **Ask the user before running it.** Never auto-`brew install node`.
 
 ### 1.2 Package manager
@@ -99,8 +99,8 @@ Don't silently pick up partial state. Files at `$ENV_PATH` *without* a `^NODE_EN
 
 ### 2.1 Database
 
-- If `docker-compose.yml` declares a DB service → `docker compose up -d <db>`.
-- Otherwise, detect from `package.json` deps (`pg`, `mysql2`, `mongoose`, `redis`, `ioredis`, etc.) and run a one-off `docker run` (use the version from compose if any related service references it; else latest stable).
+- If `compose.yaml` / `docker-compose.yml` declares a DB service → `docker compose up -d <db>`.
+- Otherwise, detect from `package.json` deps (`postgres`, `pg`, `mysql2`, `mongoose`, `@valkey/valkey-glide`, `iovalkey`, `redis`, `ioredis`, etc.) and run a one-off `docker run` (use the version from compose if any related service references it; else latest stable).
 
 ### 2.2 Migrations
 
@@ -247,7 +247,7 @@ Use `psql "$DATABASE_URL" -c "..."` or `mongosh "$MONGO_URI" --eval "..."` first
 node -e 'import("postgres").then(async({default:postgres})=>{const sql=postgres(process.env.DATABASE_URL);console.log(await sql`SELECT ...`);await sql.end();})'
 ```
 
-Use low-level drivers (`postgres`, `mongodb`, `ioredis`) rather than the app's ORM — keeps verification independent of the code under test.
+Use low-level drivers (`postgres`, `mongodb`, `iovalkey`/`ioredis`) rather than the app's ORM — keeps verification independent of the code under test.
 
 ### On failure — stop and report
 

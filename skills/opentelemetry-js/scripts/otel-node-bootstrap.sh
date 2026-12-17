@@ -52,7 +52,7 @@ cat <<JSON
     "@opentelemetry/sdk-node",
     "@opentelemetry/auto-instrumentations-node",
     "@opentelemetry/sdk-metrics",
-    "@opentelemetry/sdk-trace-node"
+    "@opentelemetry/sdk-trace"
   ],
   "otlpDependencies": [
     "@opentelemetry/exporter-trace-otlp-proto",

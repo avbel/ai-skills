@@ -13,7 +13,7 @@ Primary sources to refresh when behavior matters:
 - Google Cloud Secret Manager docs: client libraries, access secret version, best practices, API enablement
 - Node.js API reference for `@google-cloud/secret-manager`
 
-As of the 2026-06-08 source check, the Node package is `@google-cloud/secret-manager`, the API reference documents package version `5.5.0`, and the Google docs recommend Application Default Credentials (ADC).
+As of December 2026, the official Node package is `@google-cloud/secret-manager` (`8.1.1`, requiring Node.js `>=22`; v8.0.0 updated `EnableManagedRotationRequest` credentials proto fields), and Google Cloud docs recommend Application Default Credentials (ADC).
 
 ## Current Defaults
 

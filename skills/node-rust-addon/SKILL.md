@@ -9,11 +9,11 @@ Use this skill when a project needs a Node.js module backed by Rust code, or whe
 
 ## 2026 Source Baseline
 
-- Node.js 26.3 docs: Node-API remains the recommended stable addon ABI; `node:ffi` exists in Node 26.1+ but is experimental, gated by `--experimental-ffi`, and unsafe.
+- Node.js 26.15 Active LTS ("Lithium", December 2026): Node-API remains the recommended stable addon ABI; `node:ffi` exists in Node 26.1+ but remains experimental, gated by `--experimental-ffi`, and unsafe.
 - Node-API docs: use Node-API for ABI-stable native addons; use simple async work or ThreadSafeFunction when native work must complete off the main JS thread.
-- napi-rs docs: current `napi` 3.x supports Rust Node-API modules, generated TypeScript, `AsyncTask`, `ThreadsafeFunction`, and a `tokio_rt` feature for returning JS Promises from Tokio futures.
-- Neon docs: current `neon` 1.1.x provides safe Rust bindings for Node addons, `npm init neon`, module exports, `Channel`, and optional futures/Tokio integration.
-- node-ffi-rs / `ffi-rs`: Rust + N-API implementation of runtime FFI for calling C/C++/Rust dynamic libraries from JS. It supports primitive types, arrays, structs, pointers, callbacks, platform prebuilds, and running FFI work in a new thread. Treat pointer and lifetime handling as unsafe boundary code.
+- napi-rs docs: current `napi` `3.17.x` / `@napi-rs/cli` `3.12.x` supports Rust Node-API modules, generated TypeScript, `AsyncTask`, `ThreadsafeFunction`, and a `tokio_rt` feature for returning JS Promises from Tokio futures.
+- Neon docs: current `neon` `1.1.2` provides safe Rust bindings for Node addons, `npm init neon`, module exports, `Channel`, and optional futures/Tokio integration.
+- node-ffi-rs / `ffi-rs` (`1.3.7`): Rust + N-API implementation of runtime FFI for calling C/C++/Rust dynamic libraries from JS. It supports primitive types, arrays, structs, pointers, callbacks, platform prebuilds, and running FFI work in a new thread. Treat pointer and lifetime handling as unsafe boundary code.
 - node-addon-api: C++ wrapper over Node-API. Use it for C/C++ addons or when a library already has C++ binding expertise, not as the first choice for Rust.
 
 Primary references:
@@ -36,7 +36,7 @@ Default to `napi-rs` for new Rust-authored Node packages. It gives the best mix 
 | New Rust implementation exposed as npm package | `napi-rs` | Rust-first, Node-API stable ABI, TS types, async support, strong packaging story | You need a custom Neon-style API or existing Neon code |
 | Rust addon with ergonomic JS object/class API | `Neon` | Mature Rust wrapper, safe handles, `Channel` for main-thread callbacks | You need napi-rs prebuild automation or lowest boilerplate |
 | Call an existing C ABI dynamic library from Node | `ffi-rs` / node-ffi-rs | No addon source needed; load symbols at runtime | Function is hot, signatures are complex, or memory ownership is hard |
-| Try native FFI on Node 26 only | `node:ffi` | Built into Node 26.1+ builds with FFI support | Production, LTS targets, permission model, or crash-sensitive code |
+| Try native FFI on Node 26+ | `node:ffi` | Built into Node 26.1+ builds with FFI support | Production, permission-model-restricted, or crash-sensitive code (still experimental) |
 | Existing C++ addon or C++ team | `node-addon-api` | Official C++ wrapper over Node-API | New Rust code; it adds a C++ layer you do not need |
 | Browser + Node portability | Rust WASM via `wasm-bindgen` / napi-rs WASM | No native install step; works outside Node native addon environments | Needs OS APIs, threads, sockets, native libraries, or very low call overhead |
 | CPU parallelism inside JS only | `node:worker_threads` | No native build; works with pure JS/TS | Rust libraries already provide the core speedup |
@@ -55,7 +55,7 @@ For npm packages, ship a JS wrapper plus per-platform native binaries.
     "build:debug": "napi build"
   },
   "devDependencies": {
-    "@napi-rs/cli": "^3.6.0"
+    "@napi-rs/cli": "^3.12.0"
   },
   "napi": {
     "name": "my_native",
@@ -232,7 +232,7 @@ import ffi from 'node:ffi';
 // Keep this behind a typed wrapper and verify the exact API against Node docs.
 ```
 
-Use it for experiments, internal diagnostics, and Node-current-only tools. Do not depend on it for public npm packages until it stabilizes and target Node releases commonly include FFI support.
+Use it for experiments, internal diagnostics, and local tooling on Node 26+. Do not depend on it for public npm packages until `--experimental-ffi` stabilizes and drops its experimental flag.
 
 ## When To Use Async
 
