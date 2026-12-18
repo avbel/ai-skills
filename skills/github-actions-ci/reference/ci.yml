@@ -32,20 +32,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      # pnpm must be installed BEFORE setup-node so `cache: pnpm` can locate
-      # the store. Version comes from package.json "packageManager".
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
+      # Installs the pnpm pinned in package.json (packageManager / devEngines),
+      # downloads Node.js, runs `pnpm install`, and caches the store.
+      # Third-party action: pin to a commit SHA in production.
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
+          runtime: node@26
+          cache: true
 
-      - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm test
 
@@ -53,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -77,26 +75,26 @@ jobs:
       contents: read
       packages: write          # required to push to ghcr.io
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           # metadata-action lowercases the image name, so an uppercase
           # org/repo (e.g. MyOrg/MyRepo) is handled automatically.
           images: ghcr.io/${{ github.repository }}
 
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           # Build on PRs (validation + cache warming); push on main and on a

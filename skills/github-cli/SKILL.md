@@ -11,7 +11,8 @@ browser-only work, or direct API calls.
 
 ## Source Baseline
 
-- Authoritative manual: <https://cli.github.com/manual/>.
+- Authoritative manual: <https://cli.github.com/manual/> (verified against
+  **GitHub CLI v2.108.0**, December 2026).
 - Verify local capabilities first: `gh --version` and `gh help <command>`.
 - Use `gh help formatting` for command output, `gh help environment` for auth
   and automation variables, and `gh api --help` for endpoints not covered by a
@@ -25,12 +26,17 @@ browser-only work, or direct API calls.
 gh auth status
 gh auth login
 gh auth login --hostname github.example.com
+gh auth switch
 gh auth refresh -s project
 gh auth token
 ```
 
-- `gh auth login` defaults to a browser flow and stores a token in the system
-  credential store when possible.
+- `gh auth login` defaults to a browser flow with **expiring credentials that
+  refresh automatically** (default since `gh` v2.108.0; pass `--no-expiring` or
+  set `expiring_credentials=disabled` only if required). Avoid interrupting `gh`
+  while it is refreshing a token.
+- Use `gh auth switch` to change the active account when multiple accounts are
+  authenticated on the same host.
 - For automation, prefer `GH_TOKEN` or `GITHUB_TOKEN` over `gh auth login
   --with-token`. Fine-grained PATs are often less surprising through
   `GH_TOKEN` than stdin login.
@@ -76,6 +82,7 @@ gh pr create --base main --title "Add feature" --body-file pr.md --draft
 gh pr ready
 gh pr checks --watch
 gh pr review 123 --comment --body-file review.md
+gh pr review 123 --request-changes --attach './screenshot.png#Broken state'
 gh pr merge 123 --squash --delete-branch
 ```
 
@@ -84,10 +91,12 @@ gh pr merge 123 --squash --delete-branch
 - Use `--title` and `--body`/`--body-file` for deterministic PR creation. Use
   `--fill` only when commit messages are already polished; explicit title/body
   flags override autofilled content.
+- `gh pr review --attach` (v2.107.0+) uploads images or videos directly to a
+  review; repeat the flag for multiple files.
 - `--dry-run` prints PR details but may still push git changes. Do not treat it
   as a guaranteed no-network operation.
-- For merge queues, `gh pr merge` may enqueue or enable auto-merge instead of
-  choosing a merge strategy.
+- For merge queues, `gh pr merge --auto` enqueues or enables auto-merge instead
+  of forcing a merge strategy immediately.
 
 ## Issues and Project Triage
 
@@ -115,6 +124,7 @@ gh run list --workflow ci.yml --limit 20
 gh run view <run-id> --log-failed
 gh run watch <run-id> --compact --exit-status
 gh run rerun <run-id> --failed
+gh cache list
 ```
 
 - `gh workflow run` only works for workflows that define
@@ -124,27 +134,38 @@ gh run rerun <run-id> --failed
   from standard input.
 - `gh run watch --exit-status` is the right shape for CI-style blocking because
   it exits non-zero on failed runs.
+- Use `gh cache list` and `gh cache delete` to inspect or prune Actions caches
+  when approaching the repository quota.
 - Fine-grained PATs may not support every Actions operation, including some run
   watch/checks paths. Prefer the built-in `GITHUB_TOKEN` in Actions or a classic
   token with the needed scopes when local automation requires it.
 
-## Repositories and Releases
+## Repositories, Releases, Rulesets, and Attestations
 
 ```sh
 gh repo view OWNER/REPO --json name,owner,defaultBranchRef,visibility,url
 gh repo clone OWNER/REPO
 gh repo fork OWNER/REPO --clone=false
 gh repo create OWNER/REPO --private --description "Service" --source . --remote origin
+gh repo create OWNER/REPO --private --hash-algorithm sha256
 gh repo set-default OWNER/REPO
+gh ruleset list
 gh release list
 gh release create v1.2.3 dist/* --title "v1.2.3" --notes-file RELEASE.md
 gh release upload v1.2.3 dist/checksum.txt --clobber
+gh attestation verify dist/app.tar.gz --owner OWNER
 ```
 
 - For non-interactive `gh repo create`, pass one visibility flag:
-  `--public`, `--private`, or `--internal`.
+  `--public`, `--private`, or `--internal`. `--hash-algorithm sha256` (v2.107.0+)
+  creates a SHA-256 Git repository (public preview on github.com / GHE.com);
+  `--source` preserves the local repo's object format.
 - `gh repo create --source . --push` mutates remotes and pushes commits; inspect
   `git remote -v` and branch state first.
+- `gh repo delete` requires extra confirmation even with `--yes` when deleting
+  a private or internal repository would also delete its forks.
+- Use `gh ruleset` for modern repository rulesets and `gh attestation verify`
+  to verify artifact provenance attestations.
 - Use `--notes-file` for releases when notes are generated or reviewed outside
   the command line.
 

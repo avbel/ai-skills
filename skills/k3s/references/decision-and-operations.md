@@ -66,19 +66,22 @@ Hardware baseline from K3s requirements:
 
 ## Networking and exposure
 
-K3s bundles Traefik and ServiceLB by default. That is convenient for small clusters, but confirm the actual environment:
+K3s bundles Traefik v3 and ServiceLB by default (plus standalone `gateway-api-crd` CRDs in K3s v1.37+, and Kubernetes 1.37 defaults `kube-proxy` to `nftables`). That is convenient for small clusters, but confirm the actual environment:
 
 - Homelab/single LAN: Traefik + ServiceLB may be enough.
 - Bare metal with real L2/L3 needs: consider MetalLB or kube-vip.
 - Cloud: prefer the cloud provider load balancer/controller when available.
-- Production HTTP: define Ingress/Gateway explicitly, terminate TLS deliberately, and monitor cert renewal.
+- Production HTTP: prefer **Gateway API** (`Gateway`/`HTTPRoute`, enabled in Traefik via `HelmChartConfig` with `providers.kubernetesGateway.enabled: true`) or explicit `Ingress`, terminate TLS deliberately, and monitor cert renewal.
+- **Traefik chart v40 breaking change** (K3s June 2026+): set Traefik's Service type under `service.spec.type` in `HelmChartConfig` (legacy `service.type` is silently ignored).
 
 Important ports:
 
 - TCP 6443: Kubernetes API / K3s supervisor.
 - UDP 8472: Flannel VXLAN, if using default Flannel backend. Do not expose publicly.
+- UDP 51820 / 51821: Flannel WireGuard-native IPv4/IPv6 when enabled. Do not expose publicly.
 - TCP 10250: kubelet metrics/API between nodes.
 - TCP 2379-2380: etcd server-to-server only for HA embedded etcd.
+- TCP 5001: Spegel embedded distributed registry mirror when `--embedded-registry` is enabled.
 
 ## Storage choices
 
@@ -151,7 +154,7 @@ Node autoscaling is environment-specific. K3s on a few bare-metal nodes usually 
 Host devices are common in K3s edge clusters, but they are not normal portable Kubernetes resources.
 
 - Label nodes that physically have the device and pin workloads with `nodeSelector` or node affinity.
-- Prefer a device plugin when the device type is reused across a fleet; this avoids broad `hostPath`/`privileged` access and lets Kubernetes schedule based on extended resources.
+- Prefer **Dynamic Resource Allocation (DRA)** (`ResourceClaim`/`ResourceClass`, structured parameters matured in Kubernetes 1.36+) or a device plugin when the device type is reused across a fleet; this avoids broad `hostPath`/`privileged` access and lets Kubernetes schedule based on structured or extended resources.
 - `hostPath` device mounts are blocked by `baseline` and `restricted` Pod Security Standards. Use an isolated namespace and make the security exception explicit.
 - Many device nodes are blocked by container device cgroups unless the container is privileged or the runtime/device plugin grants the device.
 - Do not autoscale replicas for an exclusive physical device unless the scheduler can allocate multiple devices safely.
@@ -182,7 +185,7 @@ Prefer External Secrets Operator when apps expect normal Kubernetes Secret env v
 - Put `app.kubernetes.io/name`, `app.kubernetes.io/component`, and `app.kubernetes.io/part-of` labels on every resource.
 - Keep selector labels immutable and minimal.
 - Use one YAML document per resource separated by `---`.
-- Prefer `apps/v1`, `batch/v1`, `autoscaling/v2`, `networking.k8s.io/v1`.
+- Prefer `apps/v1`, `batch/v1`, `autoscaling/v2`, `networking.k8s.io/v1`, `gateway.networking.k8s.io/v1`, and `external-secrets.io/v1` (avoid obsolete `external-secrets.io/v1beta1`).
 - Avoid the `default` namespace in examples unless demonstrating cluster defaults.
 - Use comments for placeholders instead of fake secrets.
 

@@ -18,7 +18,7 @@ services:
     networks: [test]
 
   db:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_USER: test
       # Plaintext is acceptable here only because this DB is tmpfs-backed,
@@ -26,7 +26,8 @@ services:
       POSTGRES_PASSWORD: test
       POSTGRES_DB: test
     tmpfs:
-      - /var/lib/postgresql/data:size=512m
+      # PG 18+ stores data under /var/lib/postgresql/<major>/docker.
+      - /var/lib/postgresql:size=512m
     networks: [test]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]

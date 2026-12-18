@@ -1,20 +1,21 @@
-# Docker Compose key reference (Compose Specification, June 2026)
+# Docker Compose key reference (Compose Specification, December 2026)
 
 Use this as the exhaustive key checklist when writing or reviewing `compose.yaml`.
-The official JSON Schema top-level keys are `name`, `services`, `networks`, `volumes`, `configs`, `secrets`, `models`, `include`, and legacy `version`.
-Implementation support can still be platform-dependent; validate with the target Compose implementation.
+The official JSON Schema top-level keys are `name`, `services`, `jobs`, `networks`, `volumes`, `configs`, `secrets`, `models`, `include`, and legacy `version`.
+Implementation support can still be platform-dependent; validate with the target Compose implementation (Docker Compose `v5.8.1` as of December 2026).
 
 ## Top-level keys
 
 | Key | Value shape | Notes |
 |---|---|---|
 | `name` | string | Project name; exposed as `COMPOSE_PROJECT_NAME` for interpolation. |
-| `services` | map of service name → service object | Main runnable containers/processes. |
+| `services` | map of service name → service object | Long-running containers/processes. |
+| `jobs` | map of job name → job object | Run-to-completion workloads (Compose v5.8+); shares namespace with `services`. |
 | `networks` | map of network name → network object | Named networks. |
 | `volumes` | map of volume name → volume object | Named persistent volumes. |
 | `configs` | map of config name → config object | Non-secret file/config data. |
 | `secrets` | map of secret name → secret object | Sensitive data mounted into services. |
-| `models` | map of model name → model object | Docker Model Runner model declarations. |
+| `models` | map of model name → model object | AI model declarations (e.g. Docker Model Runner). |
 | `include` | string/list/object | Include other Compose files/projects. |
 | `version` | string | Legacy only; do not use in new files. |
 
@@ -22,7 +23,7 @@ Implementation support can still be platform-dependent; validate with the target
 
 Official service keys:
 
-`annotations`, `attach`, `blkio_config`, `build`, `cap_add`, `cap_drop`, `cgroup`, `cgroup_parent`, `command`, `configs`, `container_name`, `cpu_count`, `cpu_percent`, `cpu_period`, `cpu_quota`, `cpu_rt_period`, `cpu_rt_runtime`, `cpu_shares`, `cpus`, `cpuset`, `credential_spec`, `depends_on`, `deploy`, `develop`, `device_cgroup_rules`, `devices`, `dns`, `dns_opt`, `dns_search`, `domainname`, `entrypoint`, `env_file`, `environment`, `expose`, `extends`, `external_links`, `extra_hosts`, `gpus`, `group_add`, `healthcheck`, `hostname`, `image`, `init`, `ipc`, `isolation`, `label_file`, `labels`, `links`, `logging`, `mac_address`, `mem_limit`, `mem_reservation`, `mem_swappiness`, `memswap_limit`, `models`, `network_mode`, `networks`, `oom_kill_disable`, `oom_score_adj`, `pid`, `pids_limit`, `platform`, `ports`, `post_start`, `pre_stop`, `privileged`, `profiles`, `provider`, `pull_policy`, `pull_refresh_after`, `read_only`, `restart`, `runtime`, `scale`, `secrets`, `security_opt`, `shm_size`, `stdin_open`, `stop_grace_period`, `stop_signal`, `storage_opt`, `sysctls`, `tmpfs`, `tty`, `ulimits`, `use_api_socket`, `user`, `userns_mode`, `uts`, `volumes`, `volumes_from`, `working_dir`.
+`annotations`, `attach`, `blkio_config`, `build`, `cap_add`, `cap_drop`, `cgroup`, `cgroup_parent`, `command`, `configs`, `container_name`, `cpu_count`, `cpu_percent`, `cpu_period`, `cpu_quota`, `cpu_rt_period`, `cpu_rt_runtime`, `cpu_shares`, `cpus`, `cpuset`, `credential_spec`, `depends_on`, `deploy`, `develop`, `device_cgroup_rules`, `devices`, `dns`, `dns_opt`, `dns_search`, `domainname`, `entrypoint`, `env_file`, `environment`, `expose`, `extends`, `external_links`, `extra_hosts`, `gpus`, `group_add`, `healthcheck`, `hostname`, `image`, `init`, `ipc`, `isolation`, `label_file`, `labels`, `links`, `logging`, `mac_address`, `mem_limit`, `mem_reservation`, `mem_swappiness`, `memswap_limit`, `models`, `network_mode`, `networks`, `oom_kill_disable`, `oom_score_adj`, `pid`, `pids_limit`, `platform`, `ports`, `post_start`, `pre_start`, `pre_stop`, `privileged`, `profiles`, `provider`, `pull_policy`, `pull_refresh_after`, `read_only`, `restart`, `runtime`, `scale`, `secrets`, `security_opt`, `shm_size`, `stdin_open`, `stop_grace_period`, `stop_signal`, `storage_opt`, `sysctls`, `tmpfs`, `tty`, `ulimits`, `use_api_socket`, `user`, `userns_mode`, `uts`, `volumes`, `volumes_from`, `working_dir`.
 
 ### Common service value sets
 
@@ -47,6 +48,7 @@ Official service keys:
 | `networks` | list or map | Per-network object keys below. |
 | `configs`, `secrets` | list of names or objects | Object keys: `source`, `target`, `uid`, `gid`, `mode`. |
 | `models` | list of names or map | Per-model keys: `endpoint_var`, `model_var`. |
+| `pre_start` | list of init-container objects | Runs ephemeral init containers to completion before the service starts (Compose v5.3+); inherits container spec + optional `per_replica`. |
 | `post_start`, `pre_stop` | list of hook objects | Hook keys: `command`, `environment`, `privileged`, `user`, `working_dir`. |
 | `provider` | object | Keys: `type`, `options`; for provider services. |
 | `gpus` | `all` or device request list | Object keys: `capabilities`, `count`, `device_ids`, `driver`, `options`. |
@@ -91,7 +93,14 @@ Top-level mount object: `type`, `source`, `target`, `read_only`, `consistency`, 
 
 ### Per-service network object keys
 
-`aliases`, `driver_opts`, `gw_priority`, `interface_name`, `ipv4_address`, `ipv6_address`, `link_local_ips`, `mac_address`, `priority`.
+`aliases`, `driver_opts`, `gw_priority`, `interface_name`, `ipv4_address`, `ipv6_address`, `link_local_ips`, `mac_address`, `priority`, `use_service_name_alias`.
+
+## Top-level `jobs` (Compose v5.8+)
+
+Jobs share the container and workload specification with `services` (same namespace — a job and service cannot share a name) and declare `triggers`:
+
+- `triggers.manual`: boolean (default `true`; set `false` to forbid manual `docker compose run`).
+- `triggers.schedule`: list of cron strings or schedule objects (`cron`, `timezone`, `concurrency: forbid|queue`, `missed_fires: one|skip`).
 
 ## Top-level `networks`
 

@@ -95,13 +95,14 @@ JSON
     "git log --oneline --left-right --merge",
     "git diff --ours -- path/to/file",
     "git diff --theirs -- path/to/file",
-    "git checkout --ours -- path/to/file",
-    "git checkout --theirs -- path/to/file",
-    "git add path/to/file",
+    "git restore --ours -- path/to/file",
+    "git restore --theirs -- path/to/file",
+    "git add --resolved",
     "git merge --continue"
   ],
   "notes": [
-    "Remove conflict markers before staging.",
+    "Use git config --global merge.conflictstyle zdiff3 for clearer ancestor hunks.",
+    "git add --resolved (Git 2.56+) stages only unmerged paths and rejects leftover conflict markers.",
     "During rebase, ours/theirs semantics can feel inverted; inspect before choosing."
   ]
 }
@@ -116,9 +117,10 @@ JSON
     "git switch feature/topic",
     "git rebase origin/main",
     "git rebase -i origin/main",
+    "git rebase --update-refs origin/main",
     "git rebase --continue",
     "git rebase --abort",
-    "git push --force-with-lease"
+    "git push --force-with-lease --force-if-includes"
   ],
   "notes": [
     "Rebase unpublished local commits.",
@@ -196,7 +198,9 @@ JSON
     "git config core.fsmonitor true",
     "git update-index --index-version 4",
     "git clone --filter=blob:none --sparse <url>",
-    "git sparse-checkout set src docs"
+    "git sparse-checkout set src docs",
+    "git backfill",
+    "git refs migrate --ref-format=reftable"
   ],
   "notes": [
     "Use maintenance, fsmonitor, untracked cache, and sparse checkout before blaming Git itself.",

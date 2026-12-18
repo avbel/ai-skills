@@ -27,10 +27,10 @@ steps that preserve user work and make history intent easy to audit.
 - Private-data removal pattern:
   <https://github.com/avbel/git-private-data-remover>.
 
-Before relying on a flag, check local support with `git --version` and
-`git help <command>`. Prefer the newer `git switch` and `git restore` commands
-for human workflows, but use older equivalents when the local Git version or
-project docs require them.
+- Baseline verified against **Git 2.56.1** (December 2026). Before relying on a
+  flag, check local support with `git --version` and `git help <command>`.
+  Prefer `git switch` and `git restore` over overloaded `git checkout` for
+  everyday branch and working-tree operations.
 
 Scope: local/client Git usage only.
 
@@ -195,16 +195,18 @@ Resolution loop:
 ```sh
 git status --short
 # edit conflicted files; remove conflict markers
+git add --resolved                # Git 2.56+: stages only unmerged paths, rejects leftover conflict markers
+# or on older Git:
 git add path/to/file
 git status --short
 git merge --continue
 ```
 
-- Use `git config --global merge.conflictstyle diff3` to include the common
-  ancestor in conflict markers. This helps when both sides changed from the same
-  original text.
-- For one file, `git checkout --ours -- path` chooses the current side and
-  `git checkout --theirs -- path` chooses the incoming side.
+- Use `git config --global merge.conflictstyle zdiff3` (preferred over plain
+  `diff3`) to include the common ancestor with trimmed surrounding context.
+- For one file, `git restore --ours -- path` chooses the current side and
+  `git restore --theirs -- path` chooses the incoming side (legacy equivalent:
+  `git checkout --ours/--theirs -- path`).
 - During rebase conflicts, "ours" is the already-rebased target side and
   "theirs" is the commit being replayed. Verify with `git diff` before choosing
   a side.
@@ -246,18 +248,22 @@ Interactive cleanup:
 ```sh
 git rebase -i origin/main
 git rebase -i --autosquash origin/main
+git rebase --update-refs origin/main   # also updates stacked branch refs
 ```
 
 - Never rebase commits that other people may have based work on unless the team
   explicitly coordinates the rewrite.
-- If a rewritten branch must be pushed, use `git push --force-with-lease`, not
-  plain `--force`.
+- If a rewritten branch must be pushed, use
+  `git push --force-with-lease --force-if-includes`, not plain `--force`.
 - Use `git pull --rebase` only when your team expects it; otherwise fetch first
   and choose merge or rebase deliberately.
 - Use `git range-diff origin/main...HEAD @{u}...HEAD` when reviewing how a
   rebased series changed relative to a previous version.
 - Use `git rebase --rebase-merges` only when preserving local merge structure is
   part of the goal.
+- On Git 2.54–2.56+, the experimental `git history` command (`reword`, `split`,
+  `fixup`, `drop`) edits individual commits on linear history without a full
+  interactive rebase; check `git help history` before relying on it in scripts.
 
 ## Remove Accidentally Added Files
 
@@ -387,14 +393,24 @@ For very large repos or temporary local checkouts:
 git clone --filter=blob:none --sparse <url>
 git sparse-checkout init --cone
 git sparse-checkout set src docs
+git backfill                      # Git 2.49+: hydrate blobs in a blobless clone
 git fetch --depth=1 origin main
 ```
 
-- Partial clone avoids downloading blobs until needed.
+- Partial clone avoids downloading blobs until needed; use `git backfill` when
+  you later want blobs populated in bulk for offline or blame-heavy work.
 - Sparse checkout reduces the working tree and index scope.
+- For repositories with tens of thousands of refs, consider migrating ref
+  storage to reftable: `git refs migrate --ref-format=reftable` (Git 2.45+;
+  Git 2.56 also consolidates ref plumbing under `git refs`). For very large
+  pack setups, `git repack --write-midx=incremental --geometric=2 -d` (Git
+  2.55+) keeps multi-pack indexes fast without full rewrites.
 - Shallow fetches are useful for throwaway work but can break versioning,
   changelog, tag, and merge-base logic. Deepen when history is required:
   `git fetch --deepen=100` or `git fetch --unshallow`.
+- SHA-256 object format (`git init --object-format=sha256`) is supported in
+  modern Git and in public preview on GitHub (December 2026), but check host
+  and tooling compatibility before creating SHA-256 repos.
 
 ## Helper Script
 

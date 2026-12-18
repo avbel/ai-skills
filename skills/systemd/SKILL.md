@@ -32,6 +32,16 @@ before activation, and leave the user with commands to inspect and recover it.
 3. Read the host's `man systemd.<type>` and `man systemd.exec` before using
    version-sensitive directives. Do not copy a directive merely because a newer
    online man page lists it.
+4. Keep modern platform removals in mind (upstream is **systemd v263** as of
+   December 2026):
+   - **cgroup v1 was removed in v258** (e.g. Ubuntu 26.04 ships v259+): only
+     unified cgroup v2 is supported.
+   - **SysV init script support was removed in v260** (`systemd-sysv-generator`
+     and `/etc/init.d/` compatibility are gone): always write native units.
+   - **`ProtectSystem=strict` makes `/run/` strictly read-only in v263+**:
+     services that need writable runtime paths must declare `RuntimeDirectory=`
+     or `ReadWritePaths=`.
+   - `journald` defaults to `Storage=persistent` since v259.
 
 ## System and user unit paths
 
@@ -48,8 +58,10 @@ package/vendor-owned. Do not edit those files in place.
 
 Use `Type=exec` for a normal long-running foreground process when supported. It
 reports startup success only after the executable was invoked. Use
-`Type=oneshot` for a command that should finish. Avoid `Type=forking` unless
-integrating a legacy daemon that truly double-forks.
+`Type=notify` or `Type=notify-reload` (v253+) when the daemon implements the
+`sd_notify` readiness/reload protocol. Use `Type=oneshot` for a command that
+should finish. Avoid `Type=forking` unless integrating a legacy daemon that
+truly double-forks.
 
 ```ini
 [Unit]
@@ -82,8 +94,10 @@ Apply dependency semantics deliberately:
 `ExecStart=` is not a shell command line. Do not use pipes, redirections,
 globbing, `&&`, or shell built-ins unless a shell is intentionally invoked:
 `ExecStart=/bin/sh -c '...'`. Prefer a direct executable and separate arguments.
-Keep secrets out of `Environment=` and unit files; use credentials or
-permission-restricted files supported by the target systemd version.
+Keep secrets out of `Environment=` and world-readable unit files; prefer
+`LoadCredential=` / `LoadCredentialEncrypted=` (encrypted with `systemd-creds
+encrypt` and read from `$CREDENTIALS_DIRECTORY`) or permission-restricted
+files supported by the target systemd version.
 
 For reusable examples, read
 [`references/unit-examples.md`](references/unit-examples.md).
@@ -94,8 +108,12 @@ Prefer a drop-in:
 
 ```bash
 sudo systemctl edit example.service
+sudo systemctl edit --drop-in=limits example.service   # named drop-in file
 systemctl --user edit example.service
 ```
+
+(`run0` — shipped with systemd v256+, `--empower` in v259+ — is a polkit-backed
+alternative to `sudo` for interactive privilege elevation where available.)
 
 This creates an override under the appropriate `*.service.d/` directory and
 reloads manager configuration after a successful edit. Use
@@ -290,8 +308,10 @@ Then use the target manager:
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable --now example.service
+sudo systemctl start -v example.service        # v258+: stream logs while starting
 systemctl status example.service --no-pager
 journalctl -b -u example.service
+systemd-analyze security example.service       # audit sandboxing exposure
 ```
 
 Do not claim validation from a non-systemd host. Report whether validation was
@@ -323,7 +343,7 @@ Common corrections:
 ## Source baseline
 
 Cross-check against the installed man pages. Primary upstream references
-reviewed in July 2026:
+reviewed in **December 2026** (systemd v263):
 
 - `https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html`
 - `https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html`

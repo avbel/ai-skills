@@ -218,7 +218,7 @@ Cross-language workflow skills sharing one philosophy: cheapest sufficient proce
 | `git` | Auth, merge/rebase, cleanup, executable bits, LFS, performance |
 | `github-cli` | gh auth, repos, PRs, issues, runs, releases, API |
 | `github-actions-ci` | pnpm/Rust/Docker CI, workflow_dispatch, caching, flow validation |
-| `docker-compose` | compose.yaml, services, build/deploy/develop, networks, secrets |
+| `docker-compose` | compose.yaml, services, jobs, build/deploy/develop, networks, secrets |
 | `k3s` | lightweight Kubernetes, edge, workers, storage, autoscaling, secrets |
 | `systemd` | System and user units, timers, mounts, and transient jobs |
 

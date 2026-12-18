@@ -7,7 +7,7 @@ description: K3s lightweight Kubernetes — when to use Docker, Compose, K3s, or
 
 Use this skill when deciding whether to run containers with plain Docker/Compose, K3s, or a larger Kubernetes platform, and when writing K3s manifests for edge devices, homelabs, small production clusters, workers, CronJobs, shared storage, Redis/Valkey, autoscaling, or external secret-manager integration.
 
-K3s is a CNCF-certified, lightweight Kubernetes distribution packaged as a small single binary. It defaults to SQLite for single-server clusters and bundles useful components such as containerd, Flannel CNI, CoreDNS, Traefik ingress, ServiceLB, local-path-provisioner, and a network-policy controller.
+K3s is a CNCF-certified, lightweight Kubernetes distribution packaged as a small single binary (stable channel **`v1.37.4+k3s1`** as of December 2026). It defaults to SQLite for single-server clusters and bundles useful components such as containerd, Flannel CNI, CoreDNS, Traefik v3 ingress/Gateway controller, Gateway API CRDs (`gateway-api-crd` standalone chart in v1.37+), ServiceLB, local-path-provisioner, an optional Spegel embedded registry mirror (`--embedded-registry`), and a network-policy controller.
 
 Detailed decision matrix and caveats: [`references/decision-and-operations.md`](references/decision-and-operations.md).
 Starter manifests:
@@ -41,10 +41,12 @@ sudo cat /etc/rancher/k3s/k3s.yaml
 Before production use:
 
 - Confirm node names are unique; use `--node-name` or `--with-node-id` for recycled/automated hosts.
+- **cgroup v2 is strictly required** (Kubernetes 1.35+ removed cgroup v1 support from kubelet).
 - Use SSD-backed disks, especially for server/datastore nodes. Avoid SD cards for write-heavy control-plane storage.
-- Know default ports: 6443 API, Flannel VXLAN 8472/udp, kubelet 10250, etcd 2379-2380 for HA embedded etcd.
+- Know default ports: 6443/tcp API, Flannel VXLAN 8472/udp (or WireGuard 51820/udp), kubelet 10250/tcp, etcd 2379-2380/tcp for HA embedded etcd, and Spegel embedded registry 5001/tcp if enabled.
 - Do **not** expose Flannel VXLAN/WireGuard ports to the internet.
-- For Raspberry Pi, enable cgroups if the OS does not enable memory cgroups by default.
+- On Raspberry Pi OS, enable memory cgroups in `/boot/firmware/cmdline.txt` (older Debian 11 used `/boot/cmdline.txt`). On RHEL 10, install `kernel-modules-extra`.
+- When customizing bundled Traefik via `HelmChartConfig` on K3s June 2026+ (Traefik chart v40+), set Service type under `service.spec.type` (the legacy `service.type` key is silently ignored).
 
 ## Scenario ladder
 
@@ -57,7 +59,7 @@ Pattern:
 - One `Namespace` per app or device group.
 - `Deployment` with `replicas: 1`.
 - `nodeSelector`/node labels to pin the workload to the node with the device.
-- Prefer a Kubernetes device plugin for production fleets. If using `hostPath` device mounts, isolate the namespace and expect `privileged: true` or equivalent device-cgroup permissions.
+- Prefer **Dynamic Resource Allocation (DRA)** (`ResourceClaim`/`ResourceClass`, matured in Kubernetes 1.36+) or a Kubernetes device plugin for production fleets. If using `hostPath` device mounts, isolate the namespace and expect `privileged: true` or equivalent device-cgroup permissions.
 - `hostPath` only for real host files/devices; keep it narrow.
 
 Copy: [`templates/simple-device.yaml`](templates/simple-device.yaml).
@@ -68,11 +70,11 @@ Use K3s when several services should discover each other by DNS, restart indepen
 
 Pattern:
 
-- Stateless web/API: `Deployment` + `Service` + `Ingress`.
+- Stateless web/API: `Deployment` + `Service` + **Gateway API** (`Gateway`/`HTTPRoute`, preferred for new routing; K3s v1.37+ bundles `gateway-api-crd` natively and Traefik v3 enables it via `providers.kubernetesGateway.enabled: true`) or `Ingress`.
 - Workers: separate `Deployment`s for each queue/function (`email-worker`, `image-worker`, `billing-worker`) so each scales independently.
 - Shared Valkey/Redis: `StatefulSet` + `Service` + PVC for single-primary simple cases.
 - Scheduled tasks: Kubernetes `CronJob`, not host cron.
-- Secrets: external secret manager or sealed/encrypted secret flow; never commit raw Secret YAML.
+- Secrets: external secret manager or sealed/encrypted secret flow; never commit raw Secret YAML. K3s also supports enabling secrets encryption at rest on both new and existing clusters (`k3s secrets-encrypt`).
 
 Copy: [`templates/web-workers-cron-valkey.yaml`](templates/web-workers-cron-valkey.yaml).
 
@@ -130,7 +132,7 @@ Kubernetes Secrets are base64-encoded and stored unencrypted by default unless e
 
 Common K3s pattern:
 
-1. Install External Secrets Operator with Helm.
+1. Install External Secrets Operator (`v2.x`, using `external-secrets.io/v1` — `v1beta1` is obsolete) with Helm.
 2. Give ESO minimal credentials to read only the paths it needs.
 3. Create a `SecretStore` or `ClusterSecretStore` for the provider.
 4. Create `ExternalSecret` resources that sync provider values into Kubernetes `Secret`s.
@@ -142,11 +144,12 @@ Copy: [`templates/external-secrets-vault.yaml`](templates/external-secrets-vault
 
 - Keep workloads declarative: commit YAML/Helm/Kustomize, not imperative `kubectl run` state.
 - Use namespaces by environment or app boundary; do not dump everything into `default`.
-- Set `resources.requests` and `resources.limits` for every container.
+- Set `resources.requests` and `resources.limits` for every container (Kubernetes 1.35+ supports in-place pod resource resize without restarts when adjusting them).
 - Add readiness and liveness probes to every server container.
 - Use separate Deployments for separate worker types; do not hide all roles in one container command switch.
 - Use Services for stable DNS: `valkey.platform.svc.cluster.local` or simply `valkey` inside the namespace.
 - Use `NetworkPolicy` for isolation when workloads are not fully trusted.
+- Enable `--embedded-registry` (Spegel) on multi-node edge/homelab clusters to mirror OCI image layers peer-to-peer and cut repeated external pulls.
 - Pin images by version or digest. Avoid `latest`.
 - Prefer rolling updates with `maxUnavailable: 0` for small replica counts.
 - Back up the datastore and PVCs; K3s control-plane state is not your application data backup.
@@ -189,7 +192,7 @@ kubectl auth can-i get secrets --as system:serviceaccount:platform-demo:web
 
 ## Sources
 
-Primary sources used for this skill:
+Primary sources used for this skill (verified December 2026, K3s `v1.37.4+k3s1` / Kubernetes 1.37):
 
 - K3s docs: `https://docs.k3s.io/`
 - K3s requirements: `https://docs.k3s.io/installation/requirements`

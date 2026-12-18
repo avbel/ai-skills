@@ -16,10 +16,10 @@ Valkey is an open-source (BSD-3-Clause), high-performance in-memory key-value da
 - **Version landmarks:**
   - **8.0** — async I/O threading; dual-channel replication; experimental Valkey-over-RDMA.
   - **8.1** — new hashtable (~20 bytes/key less memory, ~30 with TTL), iterator prefetching, TLS-negotiation offload to I/O threads, lower fork copy-on-write overhead.
-  - **9.0** — hash field expiration (`HEXPIRE` family), numbered logical DBs in cluster mode, atomic slot migration.
-  - **9.1** — incremental page release during rehashing (lower latency spikes).
-  - **9.2** (`9.2.2` as of December 2026) — `DELEX` conditional delete (`IFEQ`/`IFNE`), `XACKDEL`/`XDELEX` stream ack+delete, ACL roles (`ACL SETROLE`), Zstd streaming compression for RDB persistence/replication, `maxmemory-scripts`.
-- **Feature divergence from Redis 8.x:** Redis moved JSON, time-series, probabilistic structures, and native vector sets into its core. Valkey keeps the core lean and ships those as **separate official modules**: `valkey-json`, `valkey-bloom`, `valkey-search` (vector/secondary index), `valkey-ldap`. If a project needs JSON documents or vector search, confirm the corresponding module is loaded — it is not built in.
+  - **9.0** — hash field expiration (`HEXPIRE` family), `DELIFEQ`, numbered logical DBs in cluster mode, atomic slot migration.
+  - **9.1** — incremental page release during rehashing (lower latency spikes), `HGETDEL`, key-level `NX`/`XX` on `HSETEX`.
+  - **9.2** (`9.2.2` as of December 2026) — `DELEX` conditional delete (`IFEQ`/`IFNE`), `SET ... IFNE`, `INCREX` (atomic increment + TTL with `NX`/`XX`), `XACKDEL`/`XDELEX` stream ack+delete, Path Hash (`PH*` radix-tree type), server-side hot-key tracking (`HOTKEYS GET`/`RESET`), ACL roles (`ACL SETROLE`, `role:<name>`) & `ACL DIGEST`, Zstd/LZ4 streaming RDB compression, opt-in forkless RDB snapshots & full sync, `maxmemory-scripts`.
+- **Feature divergence from Redis 8.x:** Redis moved JSON, time-series, probabilistic structures, and native vector sets into its core. Valkey keeps the core lean and ships those as **separate official modules**: `valkey-json`, `valkey-bloom`, `valkey-search` (vector/secondary index), `valkey-ldap` — also available pre-loaded in the official `valkey/valkey-bundle` Docker image. If a project needs JSON documents or vector search, confirm the corresponding module is loaded — it is not built in.
 - **Lua difference:** Valkey exposes a `server` global in scripts alongside the Redis-compatible `redis` global (identical API). Prefer `server.*` in new Valkey-only scripts; use `redis.*` for portability.
 
 ## Core Capabilities (shared with Redis)
@@ -34,9 +34,9 @@ Valkey is an open-source (BSD-3-Clause), high-performance in-memory key-value da
 ## Client Libraries
 
 ### Rust
-- **`redis` (redis-rs)** — the de-facto standard. Explicitly supports Valkey (CI runs against Valkey 7+). Low-level but ergonomic via the `Commands`/`AsyncCommands` traits. Enable async with a feature flag (`tokio-comp` or `smol-comp`). Connection managers and cluster support available.
-- **`fred`** — full-featured async client. No `&mut self` for commands (clones cheaply, friendly with `OnceLock`/`Arc`), built-in reconnection, pooling, cluster, pub/sub, and a `RedisJSON`/scripting interface. Good when you want batteries-included connection management. Works against Valkey over RESP.
-- **Valkey GLIDE** core is written in Rust (on top of redis-rs) but is primarily exposed through language wrappers; there is no first-class standalone Rust public API yet — use `redis` or `fred` directly in Rust.
+- **`redis` (`redis-rs`, `1.8.5` stable; `2.0.0-rc` in progress as of December 2026)** — the de-facto standard. Explicitly supports Valkey (CI runs against Valkey). Low-level but ergonomic via the `Commands`/`AsyncCommands` traits. Enable async with a feature flag (`tokio-comp` or `smol-comp`). Connection managers and cluster support available.
+- **`fred` (`10.1.0`)** — full-featured async client. No `&mut self` for commands (clones cheaply, friendly with `OnceLock`/`Arc`), built-in reconnection, dynamic pooling, cluster, pub/sub, `valkey://` URL support, `i-hexpire` feature, and JSON/scripting interfaces (v10 dropped legacy `Redis` prefixes on common interfaces). Good when you want batteries-included connection management.
+- **`valkey-glide` (`0.10.0` preview, imported as `glide`, MSRV `1.94.1`)** — official native Rust client linked directly to `glide-core` (no FFI/socket bridge). Command API mirrors `redis-rs 1.7.0`, with Tokio async + sync clients, standalone/cluster, pub/sub, AWS IAM auth, and OpenTelemetry. Still a preview release (API may evolve); use `redis` or `fred` when you need a stable 1.x/10.x release today.
 
 ```rust
 use redis::AsyncCommands;
@@ -48,9 +48,9 @@ let token: Option<String> = conn.get("session:42").await?;
 ```
 
 ### Node.js
-- **`@valkey/valkey-glide`** (`2.7.0`, December 2026, Node.js `>=20`) — the **official** Valkey client. Rust core with a thin Node binding; cluster-aware topology tracking, robust reconnection, consistent cross-language API. Prefer for new production projects, especially cluster deployments. Has an ioredis migration guide.
+- **`@valkey/valkey-glide`** (`2.7.0`, December 2026, Node.js `>=20`) — the **official** Valkey client. Links to the Rust core over a direct NAPI layer (replaced the earlier UDS bridge in 2.6+); cluster-aware topology tracking, robust reconnection, mTLS auto-reload, `MGET` client-side caching, `ClientPool` (preview), Valkey 9.2 commands, and a consistent cross-language API. Prefer for new production projects, especially cluster deployments. Has an ioredis migration guide.
 - **`iovalkey`** (`0.4.0`) — community fork of `ioredis` (MIT). Drop-in: change `import Redis from 'ioredis'` to `import Redis from 'iovalkey'`. Good when you have existing ioredis code.
-- **`redis` (node-redis, `6.4.0`, Node.js `>=20`)** and **`ioredis`** — original Redis clients; work unchanged against Valkey ≤ 7.2 features.
+- **`redis` (node-redis, `6.4.0`, Node.js `>=20`)** and **`ioredis` (`6.2.0`, Node.js `>=20`)** — original Redis clients; work unchanged against Valkey ≤ 7.2 features.
 
 ```js
 import {GlideClient, TimeUnit} from '@valkey/valkey-glide';
@@ -93,7 +93,7 @@ end
 ## Common Usage Patterns
 
 - **Cache-aside (lazy loading):** `GET` → on miss, load from source, `SET key val EX ttl`. Add **random jitter to TTLs** to prevent synchronized expiry (thundering herd / cache stampede).
-- **Atomic counters / rate limiting:** `INCR` + `EXPIRE` (fixed window). For smoother limits use a sliding-window `ZSET` (score = timestamp, trim with `ZREMRANGEBYSCORE`) or a token bucket implemented in one Lua script for atomicity.
+- **Atomic counters / rate limiting:** use `INCREX key EX ttl` on Valkey 9.2+ for an atomic increment + TTL (supports `NX`/`XX`), or `INCR` + `EXPIRE` on older versions. For smoother limits use a sliding-window `ZSET` (score = timestamp, trim with `ZREMRANGEBYSCORE`) or a token bucket implemented in one Lua script for atomicity.
 - **Distributed lock:** acquire with `SET lock token NX PX ttl`; release with `DELEX lock IFEQ token` on Valkey 9.2+ or the compare-and-delete Lua above on older servers (never a bare `DEL` — you might delete someone else's lock). Understand Redlock's limitations before relying on locks for correctness across nodes.
 - **Queues / streams:** prefer **Streams** (`XADD` + consumer groups `XREADGROUP`/`XACK`) over `LPUSH`/`BRPOP` lists when you need acknowledgements, replay, or multiple consumers.
 - **Leaderboards / time-ordered data:** sorted sets (`ZADD`, `ZRANGE ... REV`, `ZRANGEBYSCORE`).
@@ -112,7 +112,7 @@ end
 | `HGETALL`/`SMEMBERS`/`LRANGE 0 -1` on huge collections | Large reply spikes memory + latency | `HSCAN`/`SSCAN`/`ZSCAN`, paginate (`LRANGE 0 99`) |
 | `FLUSHDB`/`FLUSHALL` | Blocks until everything is freed | `FLUSHDB ASYNC` / `FLUSHALL ASYNC` |
 | **Big keys** (multi-MB/GB values, giant hashes) | Memory pressure, slow ops, blocks cluster slot migration (>256MB) | Split into smaller keys; use field-level access (`HGET`/`HMGET`) |
-| **Hot keys** (one key, huge traffic) | Saturates a single shard/CPU | Shard the value, add a local/client-side cache, read replicas |
+| **Hot keys** (one key, huge traffic) | Saturates a single shard/CPU | Identify with `HOTKEYS GET` (9.2+, via `hotkeys-top-k`); shard the value, add a local/client-side cache, read replicas |
 | Heavy/long-running Lua or O(N) commands | Stalls *all* clients (single-threaded execution) | Keep scripts tiny; chunk work; use `SCAN`-based iteration |
 | Raw `EVAL` on every call | Resends full script each time | `EVALSHA`/`Script` wrapper or Functions |
 | New connection per request | Handshake + FD churn, exhausts limits | One long-lived (multiplexed/pooled) client |
@@ -132,15 +132,18 @@ end
 | Async big delete | `UNLINK k` |
 | Hash field TTL (9.0+) | `HEXPIRE k 60 FIELDS 1 f` / `HSETEX` / `HGETEX` |
 | Conditional delete (9.2+) | `DELEX lock IFEQ token` |
+| Atomic incr + TTL (9.2+) | `INCREX counter EX 60` |
 | Atomic multi-step | Lua `EVALSHA` / `FCALL` / `MULTI`+`EXEC` |
-| Stream consume | `XADD`, `XREADGROUP`, `XACK` |
-| Inspect slow ops | `SLOWLOG GET 25` |
+| Stream consume | `XADD`, `XREADGROUP`, `XACK` (`XACKDEL` 9.2+) |
+| Inspect slow / hot ops | `SLOWLOG GET 25`, `HOTKEYS GET` (9.2+) |
 | Key size/memory | `MEMORY USAGE k` (sample), `DEBUG OBJECT` (costly) |
 
 ## Local Development
 
 ```bash
 docker run --rm -p 6379:6379 valkey/valkey:9.2
+# Or with official modules (JSON, Bloom, Search, LDAP) pre-loaded:
+docker run --rm -p 6379:6379 valkey/valkey-bundle:9.2
 valkey-cli ping   # PONG   (redis-cli also works)
 ```
 

@@ -24,6 +24,9 @@ Restart=on-failure
 RestartSec=5s
 TimeoutStopSec=30s
 StateDirectory=example
+RuntimeDirectory=example
+LoadCredentialEncrypted=api-token:/etc/credstore.encrypted/example-api-token
+ProtectSystem=strict
 NoNewPrivileges=yes
 PrivateTmp=yes
 
@@ -31,10 +34,19 @@ PrivateTmp=yes
 WantedBy=multi-user.target
 ```
 
+Encrypt the credential once on the target host and read it at
+`"$CREDENTIALS_DIRECTORY/api-token"` inside the service:
+
+```bash
+systemd-creds encrypt --name=api-token /path/to/raw-secret \
+  /etc/credstore.encrypted/example-api-token
+```
+
 Validate and activate:
 
 ```bash
 systemd-analyze verify /etc/systemd/system/example-worker.service
+systemd-analyze security example-worker.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now example-worker.service
 systemctl status example-worker.service --no-pager
@@ -42,7 +54,10 @@ journalctl -b -u example-worker.service
 ```
 
 Do not add hardening directives blindly. Confirm the service still has access
-to every required path, socket, device, capability, and namespace.
+to every required path, socket, device, capability, and namespace. In systemd
+v263+, `ProtectSystem=strict` makes `/run/` strictly read-only, so declare
+`RuntimeDirectory=` (as above) or `ReadWritePaths=` if the service writes
+under `/run/`.
 
 ## Vendor-unit drop-in
 

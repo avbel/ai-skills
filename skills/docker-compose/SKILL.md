@@ -1,18 +1,18 @@
 ---
 name: docker-compose
-description: Docker Compose v2 / Compose Specification — compose.yaml, services, build/deploy/develop, networks, volumes, configs, secrets, models, include, profiles, templates, best practices, and antipatterns. Use when writing or reviewing Docker Compose files.
+description: Docker Compose v5 / Compose Specification — compose.yaml, services, jobs, pre_start, build/deploy/develop, networks, volumes, configs, secrets, models, include, profiles, templates, best practices, and antipatterns. Use when writing or reviewing Docker Compose files.
 ---
 
-# Docker Compose v2 / Compose Specification
+# Docker Compose v5 / Compose Specification
 
-Use this skill when creating or reviewing a Docker Compose project: local dev stacks, service dependencies, databases, queues, reverse proxies, GPUs, Docker Model Runner, `develop.watch`, or multi-file overrides.
+Use this skill when creating or reviewing a Docker Compose project: local dev stacks, service dependencies, run-to-completion `jobs`, `pre_start` init containers, databases, queues, reverse proxies, GPUs, Docker Model Runner, `develop.watch`, or multi-file overrides.
 
-This skill tracks the Compose Specification and Docker Docs as of **June 2026**.
+This skill tracks the Compose Specification and Docker Docs as of **December 2026** (Docker Compose `v5.8.1`).
 
 ## Defaults for new projects
 
 - **File name:** create `compose.yaml`, not `docker-compose.yml`. Docker Compose discovers `compose.yaml` / `compose.yml` before legacy `docker-compose.yaml` / `docker-compose.yml`, and current Docker docs use `compose.yaml`.
-- **Command:** use `docker compose` (space) for Compose v2. The old `docker-compose` binary is legacy.
+- **Command:** use `docker compose` (space). Compose v5 (and v2) both use `docker compose` and the rolling Compose Specification (v5 also adds an official Go SDK). The old Python `docker-compose` v1 binary is obsolete.
 - **Top-level `version`:** omit it. `version:` is obsolete in the Compose Specification and does not select supported features.
 - **Validation:** run `docker compose config` before saying the file is ready.
 - **Secrets:** never hardcode secret values in YAML. Use Docker secrets, mounted files, or gitignored env files; prefer `_FILE` env vars when images support them.
@@ -33,7 +33,7 @@ This skill tracks the Compose Specification and Docker Docs as of **June 2026**.
    docker compose -f compose.yaml config
    docker compose -f compose.yaml config --profiles
    ```
-5. If the file references external images, verify pullability before relying on them: `docker pull postgres:17-alpine`.
+5. If the file references external images, verify pullability before relying on them: `docker pull postgres:19-alpine`.
 
 ## Complete Compose file sections
 
@@ -42,16 +42,17 @@ Top-level keys in the current Compose schema:
 | Section | Use | Notes |
 |---|---|---|
 | `name` | Project name | Stable alternative to `-p`; lowercase/digits/dash/underscore. |
-| `services` | Containers/processes | Required for runnable apps. |
+| `services` | Long-running containers | Required for runnable daemon/server apps. |
+| `jobs` | Run-to-completion workloads | Migrations, batch jobs, cron-scheduled tasks (`triggers.manual` / `triggers.schedule`, Compose v5.8+); shares namespace with `services`. |
 | `networks` | Named networks | Use custom backend/frontend networks; `internal: true` for private tiers. |
 | `volumes` | Named volumes | Use for durable DB/cache data; avoid anonymous volumes for persistence. |
 | `configs` | Non-secret files/config blobs | `file`, `content`, or `environment`; mounted read-only. |
 | `secrets` | Sensitive files | `file`, `environment`, external, or driver-backed. |
-| `models` | Docker Model Runner models | Top-level model declarations consumed by service `models`. |
+| `models` | AI model dependencies | Top-level model declarations consumed by service `models` (e.g. Docker Model Runner). |
 | `include` | Include Compose projects/files | Better than huge monolith files for subprojects. |
-| `version` | Legacy compatibility only | **Do not add** to new files; Compose v2 warns/ignores it. |
+| `version` | Legacy compatibility only | **Do not add** to new files; Compose ignores it. |
 
-Additional Compose file features are not top-level app sections but still matter: `fragments`/YAML anchors, `x-*` extensions, variable interpolation, merge rules, profiles, multi-file overrides (`-f`), `build`, `deploy`, and `develop`.
+Additional Compose file features are not top-level app sections but still matter: `pre_start` init containers (Compose v5.3+), `fragments`/YAML anchors, `x-*` extensions, variable interpolation, merge rules, profiles, multi-file overrides (`-f`), `build`, `deploy`, and `develop`.
 
 For all known keys and values, read [`references/compose-key-reference.md`](references/compose-key-reference.md).
 
@@ -68,7 +69,9 @@ services:
       redis: { condition: service_started }
 
   db:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
+    volumes:
+      - db_data:/var/lib/postgresql   # PG 18+ changed PGDATA to /var/lib/postgresql/<major>/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -77,7 +80,7 @@ services:
       start_period: 10s
 ```
 
-Use `service_completed_successfully` for one-shot jobs such as migrations.
+Use `service_completed_successfully` for one-shot setup services, or prefer service `pre_start` init containers (Compose v5.3+) / top-level `jobs` (Compose v5.8+) when targeting Compose v5+.
 
 ## Networks by trust boundary
 
@@ -174,7 +177,8 @@ services:
 |---|---|---|
 | Creating `docker-compose.yml` in new projects | Legacy name encourages v1-era habits | `compose.yaml` |
 | Adding `version: "3.9"` | Obsolete; no longer gates features | Omit `version` |
-| `image: postgres:latest` | Non-reproducible upgrades | Pin `postgres:17-alpine` or digest |
+| `image: postgres:latest` | Non-reproducible upgrades | Pin `postgres:19-alpine` or digest |
+| Mounting `/var/lib/postgresql/data` on `postgres:18+` | PG 18+ stores data at `/var/lib/postgresql/<major>/docker`; wrong mount leaves data in an anonymous volume | Mount at `/var/lib/postgresql` for PG 18+ (`/var/lib/postgresql/data` is PG ≤ 17 only) |
 | Publishing DB ports as `5432:5432` | Exposes local DB on every interface | `127.0.0.1:5432:5432` or no port |
 | `depends_on` without healthchecks | Start order is not readiness | `healthcheck` + `condition: service_healthy` |
 | Passwords in `environment:` | Secrets leak via config/process inspection | `secrets:` + `_FILE` env vars |
@@ -205,7 +209,7 @@ services:
 
 ## Source map
 
-Primary sources used (Docker Docs / Compose Spec, June 2026):
+Primary sources used (Docker Docs / Compose Spec, December 2026):
 
 - Docker Compose docs: `https://docs.docker.com/compose/`
 - Compose file reference: `https://docs.docker.com/reference/compose-file/`

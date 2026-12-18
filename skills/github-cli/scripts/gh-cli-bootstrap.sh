@@ -29,10 +29,12 @@ case "$topic" in
   "commands": [
     "gh auth status",
     "gh auth login",
+    "gh auth switch",
     "GH_PROMPT_DISABLED=1 gh auth status",
     "GH_HOST=github.example.com gh auth status"
   ],
   "notes": [
+    "gh auth login uses expiring auto-refreshing credentials by default (v2.108.0+).",
     "Prefer GH_TOKEN or GITHUB_TOKEN for automation.",
     "Do not print gh auth token output in logs."
   ]
@@ -66,7 +68,8 @@ JSON
     "gh workflow run ci.yml --ref main -f environment=staging",
     "gh run list --workflow ci.yml --limit 20",
     "gh run view <run-id> --log-failed",
-    "gh run watch <run-id> --compact --exit-status"
+    "gh run watch <run-id> --compact --exit-status",
+    "gh cache list"
   ],
   "notes": [
     "workflow run requires on.workflow_dispatch in the workflow.",
